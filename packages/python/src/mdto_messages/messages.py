@@ -106,15 +106,18 @@ def _flatten(root: Node):
     return "".join(parts), list(unique.values()), kinds
 
 
-def _chunks(text, limit):
+def _chunks(text, limit, first_limit=None):
     start = offset = 0
     while start < len(text):
+        budget = first_limit if start == 0 and first_limit is not None else limit
+        if budget < _units(text[start]):
+            budget = limit
         end = start
         size = 0
         preferred = None
-        while end < len(text) and size + _units(text[end]) <= limit:
+        while end < len(text) and size + _units(text[end]) <= budget:
             size += _units(text[end])
-            if text[end] == "\n" and size > limit // 2:
+            if text[end] == "\n" and size > budget // 2:
                 preferred = end + 1
             end += 1
         if end < len(text) and preferred is not None:
@@ -282,23 +285,7 @@ def _list_slice(node: Node, start: int, end: int) -> Node:
     )
 
 
-def _slack_list_slices(node: Node):
-    """Keep list items together and preserve their original ordered offsets."""
-    first = size = 0
-    for i in range(len(node.children)):
-        single = _list_slice(node, i, i + 1)
-        text, _, _ = _flatten(single)
-        units = _units(text)
-        if i > first and size + 1 + units > _SLACK_LIMIT:
-            yield _list_slice(node, first, i)
-            first = i
-            size = 0
-        size += units + (1 if i > first else 0)
-    if first < len(node.children):
-        yield _list_slice(node, first, len(node.children))
-
-
-def _slack_parts(node: Node, run, warnings: list[str]):
+def _slack_parts(node: Node, run, warnings: list[str], room: int):
     text, spans, kinds = run
     size = _units(text)
     if not size:
@@ -319,7 +306,7 @@ def _slack_parts(node: Node, run, warnings: list[str]):
         spans = []
     elif node.kind == "hr" or kinds.intersection({"ul", "ol", "blockquote", "pre"}):
         warnings.append("FORMAT_AS_TEXT")
-    chunks = ((0, text),) if size <= _SLACK_LIMIT else _chunks(text, _SLACK_LIMIT)
+    chunks = ((0, text),) if size <= _SLACK_LIMIT else _chunks(text, _SLACK_LIMIT, room)
     for offset, chunk in chunks:
         yield (
             chunk,
@@ -330,32 +317,55 @@ def _slack_parts(node: Node, run, warnings: list[str]):
 def _slack_messages(root: Node, warnings: list[str]):
     bodies, pending, summaries = [], [], []
     size = 0
-    for block in root.children:
-        block_run = _flatten(block)
-        oversized = _units(block_run[0]) > _SLACK_LIMIT
-        if oversized and pending:
+
+    def room():
+        return _SLACK_LIMIT - size - (2 if pending else 0)
+
+    def flush():
+        nonlocal size, pending, summaries
+        if pending:
             bodies.append(_slack_body("\n\n".join(summaries), pending))
             size, pending, summaries = 0, [], []
-        slices = (
-            _slack_list_slices(block)
-            if oversized and block.kind in ("ul", "ol")
-            else (block,)
-        )
-        for node in slices:
-            run = block_run if node is block else _flatten(node)
-            for text, elements in _slack_parts(node, run, warnings):
-                if oversized:
-                    bodies.append(_slack_body(text, elements))
-                    continue
-                units = _units(text)
-                if pending and size + 2 + units > _SLACK_LIMIT:
-                    bodies.append(_slack_body("\n\n".join(summaries), pending))
-                    size, pending, summaries = 0, [], []
-                size += units + (2 if pending else 0)
-                summaries.append(text)
-                pending.extend(elements)
-    if pending:
-        bodies.append(_slack_body("\n\n".join(summaries), pending))
+
+    def add_node(node, run):
+        nonlocal size
+        for index, (text, elements) in enumerate(
+            _slack_parts(node, run, warnings, room())
+        ):
+            units = _units(text)
+            if index or units > room():
+                flush()
+            size += units + (2 if pending else 0)
+            summaries.append(text)
+            pending.extend(elements)
+
+    for block in root.children:
+        run = _flatten(block)
+        if block.kind not in ("ul", "ol") or _units(run[0]) <= _SLACK_LIMIT:
+            add_node(block, run)
+            continue
+
+        # Keep whole list items together when possible and preserve ordered offsets.
+        first = used = 0
+        for i in range(len(block.children)):
+            item = _list_slice(block, i, i + 1)
+            item_run = _flatten(item)
+            units = _units(item_run[0])
+            if i > first and used + 1 + units > room():
+                group = _list_slice(block, first, i)
+                add_node(group, _flatten(group))
+                first, used = i, 0
+            if units > _SLACK_LIMIT:
+                add_node(item, item_run)
+                first, used = i + 1, 0
+            else:
+                if i == first and units > room():
+                    flush()
+                used += units + (1 if i > first else 0)
+        if first < len(block.children):
+            group = _list_slice(block, first, len(block.children))
+            add_node(group, _flatten(group))
+    flush()
     if len(bodies) > 1:
         for i, body in enumerate(bodies, 1):
             body["text"] += f" ({i}/{len(bodies)})"

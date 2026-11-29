@@ -390,3 +390,38 @@ test("Slack bounds escaped fallbacks without clipping an entity or surrogate", (
   const exact = toMessages("`" + "&".repeat(780) + "`", "slack");
   assert.equal(exact.messages[0].text, "&amp;".repeat(780));
 });
+
+test("Slack packs a long styled run between short blocks at scalar boundaries", () => {
+  const text = "a".repeat(2993) + "😀" + "b".repeat(100);
+  const batch = toMessages("lead\n\n**" + text + "**\n\ntail", "slack");
+  const [first, second] = batch.messages;
+  assert.equal(batch.messages.length, 2);
+  const head = first.blocks[0].elements[1].elements[0];
+  const rest = second.blocks[0].elements[0].elements[0];
+  assert.equal(head.text, "a".repeat(2993));
+  assert.equal(rest.text, "😀" + "b".repeat(100));
+  assert.deepEqual(head.style, { bold: true });
+  assert.deepEqual(rest.style, { bold: true });
+  assert.equal(second.text, rest.text + "\n\ntail (2/2)");
+});
+
+test("Slack packs long native lists between adjacent paragraphs and preserves numbering", () => {
+  const item = "x".repeat(1100);
+  const source = "Intro\n\n8. " + item + "\n9. " + item + "\n10. " + item + "\n\nEnd.";
+  const [first, second] = toMessages(source, "slack", { policy: "strict" }).messages;
+  assert.equal(first.blocks[0].elements[1].offset, 7);
+  assert.equal(first.blocks[0].elements[1].elements.length, 2);
+  assert.equal(second.blocks[0].elements[0].offset, 9);
+  assert.equal(second.text, "10. " + item + "\n\nEnd. (2/2)");
+});
+
+test("Slack moves an intact small item and a scalar that cannot fit to a new body", () => {
+  const prefix = "x".repeat(2997);
+  const long = "😀".repeat(1600);
+  const batch = toMessages(prefix + "\n\n" + long, "slack");
+  assert.equal(batch.messages[0].text, prefix + " (1/3)");
+  assert.equal(batch.messages[1].text, "😀".repeat(1500) + " (2/3)");
+  assert.equal(batch.messages[2].text, "😀".repeat(100) + " (3/3)");
+  const pair = toMessages(prefix + "\n\ntwo", "slack");
+  assert.deepEqual(pair.messages.map(body => body.text), [prefix + " (1/2)", "two (2/2)"]);
+});

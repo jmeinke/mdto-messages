@@ -195,26 +195,32 @@ type chunk struct {
 	offset int
 }
 
+// chunkEnd returns a byte boundary for a chunk budgeted in UTF-16 units.
+func chunkEnd(text string, limit int) int {
+	end, size, preferred := 0, 0, 0
+	for end < len(text) {
+		r, n := utf8.DecodeRuneInString(text[end:])
+		width := utf16.RuneLen(r)
+		if size+width > limit {
+			if preferred > 0 {
+				return preferred
+			}
+			break
+		}
+		end += n
+		if r == '\n' && 2*size >= limit {
+			preferred = end
+		}
+		size += width
+	}
+	return end
+}
+
 func split(text string, limit int) []chunk {
 	chunks := []chunk{}
 	offset := 0
 	for len(text) > 0 {
-		end, size, preferred := 0, 0, 0
-		for end < len(text) {
-			r, n := utf8.DecodeRuneInString(text[end:])
-			width := utf16.RuneLen(r)
-			if size+width > limit {
-				break
-			}
-			size += width
-			end += n
-			if r == '\n' && size > limit/2 {
-				preferred = end
-			}
-		}
-		if end < len(text) && preferred > 0 {
-			end = preferred
-		}
+		end := chunkEnd(text, limit)
 		chunkText := text[:end]
 		chunks = append(chunks, chunk{chunkText, offset})
 		offset += units(chunkText)

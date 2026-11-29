@@ -39,6 +39,12 @@ inputs += [
 ]
 inputs.append(" ".join(["[x](https://" + ".".join(["é"] * 21) + ")"] * 15))
 inputs.append("." * 900 + " https://" + ".".join(["é"] * 23) + "/" + "x" * 150 + "%zz")
+# Slack fills the current body before splitting long sections or groups of list items.
+inputs += [
+    "- a\n\n" + "x" * 6200 + "\n\ntail",
+    "a" * 2997 + "\n\n**" + "😀" * 1550 + "**",
+    "lead\n\n3. " + "a" * 1200 + "\n4. " + "b" * 1200 + "\n5. " + "c" * 1200 + "\n\ntail",
+]
 data=json.dumps(inputs)
 def run(cmd,cwd):
     return json.loads(subprocess.run(cmd,input=data,text=True,capture_output=True,check=True,cwd=cwd).stdout)

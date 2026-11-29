@@ -208,6 +208,58 @@ class Conformance(unittest.TestCase):
                 section = message["blocks"][0]["elements"][0]
                 self.assertEqual(section["elements"][0]["text"], literal)
 
+    def test_slack_packs_large_sections_with_their_neighbors(self):
+        from mdto_messages import to_messages
+
+        label = "😀" * 1501
+        messages = to_messages(
+            f"hi!\n\n> [{label}](https://example.org)\n\nbye", "slack"
+        ).messages
+        self.assertEqual(
+            [m["text"] for m in messages],
+            [
+                "hi!\n\n" + "😀" * 1497 + " (1/2)",
+                "😀" * 4 + "\n\nbye (2/2)",
+            ],
+        )
+        sections = [m["blocks"][0]["elements"] for m in messages]
+        for block in [sections[0][-1], sections[1][0]]:
+            self.assertEqual(block["type"], "rich_text_quote")
+            self.assertEqual(block["elements"][0]["url"], "https://example.org")
+
+    def test_slack_packs_whole_list_items_beside_other_blocks(self):
+        from mdto_messages import to_messages
+
+        draft = "p" * 1500 + "\n\n9. " + "a" * 1400 + "\n10. " + "b" * 1700 + "\n\nEnd."
+        messages = to_messages(draft, "slack", policy="strict").messages
+        self.assertEqual(len(messages), 2)
+        groups = [m["blocks"][0]["elements"] for m in messages]
+        self.assertEqual(groups[0][1]["offset"], 8)
+        self.assertEqual(groups[1][0]["offset"], 9)
+        self.assertTrue(messages[1]["text"].endswith("\n\nEnd. (2/2)"))
+
+    def test_slack_keeps_small_blocks_and_supplementary_scalars_whole(self):
+        from mdto_messages import to_messages
+
+        prefix = "a" * 2997
+        for next_block in ("ok", "😀" * 1501):
+            suffixes = ["ok"] if next_block == "ok" else ["😀" * 1500, "😀"]
+            bodies = to_messages(prefix + "\n\n" + next_block, "slack").messages
+            expected = [prefix, *suffixes]
+            self.assertEqual(
+                [b["text"] for b in bodies],
+                [f"{text} ({i}/{len(expected)})" for i, text in enumerate(expected, 1)],
+            )
+
+    def test_slack_oversized_list_item_fills_previous_and_next_parts(self):
+        from mdto_messages import to_messages
+
+        draft = "Start\n\n- " + "x" * 3100 + "\n- done\n\nEnd"
+        messages = to_messages(draft, "slack").messages
+        self.assertEqual(len(messages), 2)
+        self.assertEqual(messages[0]["text"], "Start\n\n- " + "x" * 2991 + " (1/2)")
+        self.assertEqual(messages[1]["text"], "x" * 109 + "\n\n- done\n\nEnd (2/2)")
+
     def test_slack_native_blocks(self):
         from mdto_messages import to_messages
 

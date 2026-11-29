@@ -1,4 +1,4 @@
-import { chunks, flatten, type Entity } from "./flatten.js";
+import { chunkEnd, flatten, type Entity } from "./flatten.js";
 import type { DocumentNode } from "./fragment.js";
 type SlackElement = ({ type: "text" } | { type: "link"; url: string }) & {
   text: string;
@@ -187,9 +187,12 @@ export function renderSlack(root: DocumentNode): {
     fallback = "";
   }
 
+  function available(): number {
+    return SLACK_LIMIT - fallback.length - (elements.length ? 2 : 0);
+  }
+
   function append(blocks: Block[], text: string) {
-    if (elements.length && fallback.length + 2 + text.length > SLACK_LIMIT)
-      flush();
+    if (text.length > available()) flush();
     fallback += (elements.length ? "\n\n" : "") + text;
     elements.push(...blocks);
   }
@@ -224,16 +227,20 @@ export function renderSlack(root: DocumentNode): {
       append([section(run, type)], run.text);
       return;
     }
-    flush();
-    for (const chunk of chunks(run.text, SLACK_LIMIT)) {
-      append([section(run, type, chunk.start, chunk.text)], chunk.text);
-      flush();
+    let start = 0;
+    while (start < run.text.length) {
+      const end = chunkEnd(run.text, start, available());
+      if (end > start) {
+        const text = run.text.slice(start, end);
+        append([section(run, type, start, text)], text);
+        start = end;
+      }
+      if (start < run.text.length) flush();
     }
   }
 
-  // Start a new body at an item boundary and preserve ordered list offsets.
+  // Keep whole list items together and preserve their original numbering.
   function longList(node: DocumentNode) {
-    flush();
     const slice = (from: number, to: number): DocumentNode => ({
       ...node,
       start: (node.start ?? 1) + from,
@@ -244,13 +251,14 @@ export function renderSlack(root: DocumentNode): {
     function emit(end: number) {
       const part = slice(start, end);
       addBlock(part, flatten(part));
-      flush();
       start = end;
       length = 0;
     }
     for (let i = 0; i < node.children.length; i++) {
       const itemLength = flatten(slice(i, i + 1)).text.length;
-      if (i > start && length + 1 + itemLength > SLACK_LIMIT) emit(i);
+      if (i > start && length + 1 + itemLength > available()) emit(i);
+      if (i === start && itemLength <= SLACK_LIMIT && itemLength > available())
+        flush();
       length += (i > start ? 1 : 0) + itemLength;
       if (itemLength > SLACK_LIMIT) emit(i + 1);
     }

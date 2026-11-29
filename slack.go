@@ -175,6 +175,13 @@ func (b *slackBatch) flush() {
 	}
 }
 
+func (b *slackBatch) remaining() int {
+	if len(b.current) == 0 {
+		return slackLimit
+	}
+	return slackLimit - b.length - 2
+}
+
 func (b *slackBatch) add(elements []SlackElement, text string) {
 	if len(elements) == 0 {
 		return
@@ -199,13 +206,28 @@ func flattenNode(node *Node) *stream {
 }
 
 func (b *slackBatch) section(text *stream, kind string) {
-	for _, c := range split(text.out.String(), slackLimit) {
-		entities := text.entities
-		if kind == "rich_text_preformatted" {
-			entities = nil
-		}
-		b.add([]SlackElement{{Type: kind, Elements: slackInline(c, entities)}}, c.text)
+	entities := text.entities
+	if kind == "rich_text_preformatted" {
+		entities = nil
+	}
+	rest := text.out.String()
+	offset := 0
+	for len(rest) > 0 {
+		end := len(rest)
 		if text.length > slackLimit {
+			end = chunkEnd(rest, b.remaining())
+			if end == 0 {
+				// Leave a supplementary scalar intact if only one unit remains.
+				b.flush()
+				continue
+			}
+		}
+		part := rest[:end]
+		spans := slackInline(chunk{text: part, offset: offset}, entities)
+		b.add([]SlackElement{{Type: kind, Elements: spans}}, part)
+		rest = rest[end:]
+		if rest != "" {
+			offset += units(part)
 			b.flush()
 		}
 	}
@@ -232,7 +254,6 @@ func (b *slackBatch) list(node *Node, text *stream) {
 		b.add(native, text.out.String())
 		return
 	}
-	b.flush()
 	from, size := 0, 0
 	var lines []string
 	emit := func(to int) {
@@ -240,27 +261,28 @@ func (b *slackBatch) list(node *Node, text *stream) {
 			var elements []SlackElement
 			slackList(listSlice(node, from, to), 0, &elements)
 			b.add(elements, strings.Join(lines, "\n"))
-			b.flush()
 		}
 		from, size = to, 0
 		lines = nil
 	}
 	for i := range node.Children {
 		item := flattenNode(listSlice(node, i, i+1))
-		if size+1+item.length > slackLimit {
-			emit(i)
-		}
 		if item.length > slackLimit {
+			emit(i)
 			b.loss = true
 			b.section(item, "rich_text_section")
 			from = i + 1
-		} else {
-			if i > from {
-				size++
-			}
-			size += item.length
-			lines = append(lines, item.out.String())
+			continue
 		}
+		if len(lines) > 0 {
+			size++ // Each consecutive item contributes one newline.
+		}
+		if size+item.length > b.remaining() {
+			emit(i)
+			b.flush()
+		}
+		size += item.length
+		lines = append(lines, item.out.String())
 	}
 	emit(len(node.Children))
 }
@@ -269,9 +291,6 @@ func slackMessages(doc Document, all *stream, policy Policy) (Batch, error) {
 	var b slackBatch
 	for _, node := range doc.Root.Children {
 		text := flattenNode(node)
-		if text.length > slackLimit {
-			b.flush()
-		}
 		kind := "rich_text_section"
 		switch node.Kind {
 		case "text", "p", "h1", "h2", "h3", "h4", "h5", "h6", "table":

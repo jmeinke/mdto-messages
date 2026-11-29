@@ -24,10 +24,10 @@ await postMarkdown(
 );
 assert.deepEqual(
   requests.map(({ text }) => text),
-  ["- Update (1/3)", "x".repeat(3000) + " (2/3)", "x".repeat(1000) + " (3/3)"],
+  ["- Update\n\n" + "x".repeat(2990) + " (1/2)", "x".repeat(1010) + " (2/2)"],
 );
 assert.ok(requests.every(({ channel, mrkdwn }) => channel === "CEXAMPLE" && mrkdwn === "false"));
 assert.deepEqual(
-  requests.map(({ blocks }) => blocks[0].elements[0].type),
-  ["rich_text_list", "rich_text_section", "rich_text_section"],
+  requests.map(({ blocks }) => blocks[0].elements.map((element) => element.type)),
+  [["rich_text_list", "rich_text_section"], ["rich_text_section"]],
 );

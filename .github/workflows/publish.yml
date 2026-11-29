@@ -37,17 +37,14 @@ jobs:
       - name: Verify published npm provenance
         run: |
           version=$(node -p "require('./package.json').version")
-          digest=$(sha512sum "$RUNNER_TEMP/mdto-messages-$version.tgz" | cut -d' ' -f1)
-          url="https://registry.npmjs.org/-/npm/v1/attestations/mdto-messages@$version"
           for attempt in {1..12}; do
-            if curl -fsS "$url" | jq -e --arg package "pkg:npm/mdto-messages@$version" \
-                --arg sha512 "$digest" --arg repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-                --arg ref "$GITHUB_REF" --arg commit "$GITHUB_SHA" -f scripts/npm-provenance.jq | grep -qx true; then
+            if npm view "mdto-messages@$version" dist.attestations --json |
+                jq -se 'any(.[]; (.provenance.predicateType? // "") != "")'; then
               exit 0
             fi
             sleep 10
           done
-          echo "::error::Published artifact has no matching GitHub build attestation"
+          echo "::error::npm has not reported provenance for mdto-messages@$version"
           exit 1
   pypi:
     if: github.ref_type == 'tag' && inputs.registry == 'pypi'

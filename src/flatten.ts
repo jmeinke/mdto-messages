@@ -107,6 +107,18 @@ export function flatten(root: DocumentNode): Run {
   };
 }
 
+/** The exclusive end of the next UTF-16 chunk. A full scalar must fit. */
+export function chunkEnd(text: string, start: number, limit: number): number {
+  if (limit <= 0) return start;
+  let end = Math.min(text.length, start + limit);
+  if (end < text.length) {
+    if (/[\uDC00-\uDFFF]/.test(text[end])) end--;
+    const preferred = text.lastIndexOf("\n", end - 1);
+    if (preferred >= start + limit / 2) end = preferred + 1;
+  }
+  return end;
+}
+
 /** Each chunk is bounded in UTF-16 units and ends at a Unicode scalar boundary. */
 export function chunks(
   text: string,
@@ -115,12 +127,7 @@ export function chunks(
   const result = [];
   let start = 0;
   while (start < text.length) {
-    let end = Math.min(text.length, start + limit);
-    if (end < text.length) {
-      if (/[\uDC00-\uDFFF]/.test(text[end])) end--;
-      const preferred = text.lastIndexOf("\n", end - 1);
-      if (preferred >= start + limit / 2) end = preferred + 1;
-    }
+    const end = chunkEnd(text, start, limit);
     result.push({ start, text: text.slice(start, end) });
     start = end;
   }

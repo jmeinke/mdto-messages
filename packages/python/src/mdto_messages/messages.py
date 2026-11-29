@@ -5,15 +5,15 @@ import re
 from itertools import pairwise
 from typing import Literal, get_args, overload
 
+from ._document import _Node
 from .core import (
     ConversionError,
     _diagnostics,
     _normalize_link,
+    _parse_document,
     _unknown_target,
     convert,
-    parse_document,
 )
-from .document import Node
 from .types import (
     Batch,
     DiscordBody,
@@ -33,7 +33,7 @@ def _units(value: str) -> int:
     return len(value.encode("utf-16-le")) // 2
 
 
-def _flatten(root: Node):
+def _flatten(root: _Node):
     parts, spans, kinds = [], [], set()
     length = 0
 
@@ -106,16 +106,19 @@ def _flatten(root: Node):
     return "".join(parts), list(unique.values()), kinds
 
 
-def _chunks(text, limit):
+def _chunks(text, limit, first_limit=None):
     start = offset = 0
     while start < len(text):
+        budget = first_limit if start == 0 and first_limit is not None else limit
+        if budget < _units(text[start]):
+            budget = limit
         end = start
         size = 0
         preferred = None
-        while end < len(text) and size + _units(text[end]) <= limit:
-            size += _units(text[end])
-            if text[end] == "\n" and size > limit // 2:
+        while end < len(text) and size + _units(text[end]) <= budget:
+            if text[end] == "\n" and 2 * size >= budget:
                 preferred = end + 1
+            size += _units(text[end])
             end += 1
         if end < len(text) and preferred is not None:
             end = preferred
@@ -190,8 +193,28 @@ def _slack_elements(chunk, start, spans):
     return elements
 
 
-def _slack_body(elements):
-    return {"blocks": [{"type": "rich_text", "elements": elements}]}
+def _slack_fallback(text: str) -> str:
+    """Keep the escaped preview within Slack's budget, with room for a part number."""
+    escapes = {"&": "&amp;", "<": "&lt;", ">": "&gt;"}
+    parts = []
+    units = 0
+    for char in text:
+        token = escapes.get(char, char)
+        # Escapes are ASCII; supplementary-plane literals use two UTF-16 units.
+        units += len(token) + (ord(char) > 0xFFFF)
+        if units > 3900:
+            parts.append("…")
+            break
+        parts.append(token)
+    return "".join(parts)
+
+
+def _slack_body(text, elements):
+    return {
+        "text": _slack_fallback(text),
+        "mrkdwn": False,
+        "blocks": [{"type": "rich_text", "elements": elements}],
+    }
 
 
 def _slack_section(node, kind="rich_text_section"):
@@ -223,7 +246,7 @@ def _slack_list(node, indent=0):
                 return None
             else:
                 content.append(child)
-        section = _slack_section(Node("li", content))
+        section = _slack_section(_Node("li", content))
         if not section["elements"]:
             return None
         if group is None:
@@ -254,31 +277,15 @@ def _slack_list(node, indent=0):
 _SLACK_LIMIT = 3000
 
 
-def _list_slice(node: Node, start: int, end: int) -> Node:
-    return Node(
+def _list_slice(node: _Node, start: int, end: int) -> _Node:
+    return _Node(
         node.kind,
         node.children[start:end],
         start=(node.start + start if node.kind == "ol" else None),
     )
 
 
-def _slack_list_slices(node: Node):
-    """Keep list items together and preserve their original ordered offsets."""
-    first = size = 0
-    for i in range(len(node.children)):
-        single = _list_slice(node, i, i + 1)
-        text, _, _ = _flatten(single)
-        units = _units(text)
-        if i > first and size + 1 + units > _SLACK_LIMIT:
-            yield _list_slice(node, first, i)
-            first = i
-            size = 0
-        size += units + (1 if i > first else 0)
-    if first < len(node.children):
-        yield _list_slice(node, first, len(node.children))
-
-
-def _slack_parts(node: Node, run, warnings: list[str]):
+def _slack_parts(node: _Node, run, warnings: list[str], room: int):
     text, spans, kinds = run
     size = _units(text)
     if not size:
@@ -289,7 +296,7 @@ def _slack_parts(node: Node, run, warnings: list[str]):
     if node.kind in ("ul", "ol"):
         native = _slack_list(node) if size <= _SLACK_LIMIT else None
         if native is not None:
-            yield size, native
+            yield text, native
             return
         warnings.append("FORMAT_AS_TEXT")
     elif node.kind == "blockquote" and all(c.kind == "p" for c in node.children):
@@ -299,41 +306,69 @@ def _slack_parts(node: Node, run, warnings: list[str]):
         spans = []
     elif node.kind == "hr" or kinds.intersection({"ul", "ol", "blockquote", "pre"}):
         warnings.append("FORMAT_AS_TEXT")
-    chunks = ((0, text),) if size <= _SLACK_LIMIT else _chunks(text, _SLACK_LIMIT)
+    chunks = ((0, text),) if size <= _SLACK_LIMIT else _chunks(text, _SLACK_LIMIT, room)
     for offset, chunk in chunks:
         yield (
-            _units(chunk),
+            chunk,
             [{"type": kind, "elements": _slack_elements(chunk, offset, spans)}],
         )
 
 
-def _slack_messages(root: Node, warnings: list[str]):
-    bodies, pending = [], []
+def _slack_messages(root: _Node, warnings: list[str]):
+    bodies, pending, summaries = [], [], []
     size = 0
+
+    def room():
+        return _SLACK_LIMIT - size - (2 if pending else 0)
+
+    def flush():
+        nonlocal size, pending, summaries
+        if pending:
+            bodies.append(_slack_body("\n\n".join(summaries), pending))
+            size, pending, summaries = 0, [], []
+
+    def add_node(node, run):
+        nonlocal size
+        for index, (text, elements) in enumerate(
+            _slack_parts(node, run, warnings, room())
+        ):
+            units = _units(text)
+            if index or units > room():
+                flush()
+            size += units + (2 if pending else 0)
+            summaries.append(text)
+            pending.extend(elements)
+
     for block in root.children:
-        block_run = _flatten(block)
-        oversized = _units(block_run[0]) > _SLACK_LIMIT
-        if oversized and pending:
-            bodies.append(_slack_body(pending))
-            size, pending = 0, []
-        slices = (
-            _slack_list_slices(block)
-            if oversized and block.kind in ("ul", "ol")
-            else (block,)
-        )
-        for node in slices:
-            run = block_run if node is block else _flatten(node)
-            for units, elements in _slack_parts(node, run, warnings):
-                if oversized:
-                    bodies.append(_slack_body(elements))
-                    continue
-                if pending and size + 2 + units > _SLACK_LIMIT:
-                    bodies.append(_slack_body(pending))
-                    size, pending = 0, []
-                size += units + (2 if pending else 0)
-                pending.extend(elements)
-    if pending:
-        bodies.append(_slack_body(pending))
+        run = _flatten(block)
+        if block.kind not in ("ul", "ol") or _units(run[0]) <= _SLACK_LIMIT:
+            add_node(block, run)
+            continue
+
+        # Keep whole list items together when possible and preserve ordered offsets.
+        first = used = 0
+        for i in range(len(block.children)):
+            item = _list_slice(block, i, i + 1)
+            item_run = _flatten(item)
+            units = _units(item_run[0])
+            if i > first and used + 1 + units > room():
+                group = _list_slice(block, first, i)
+                add_node(group, _flatten(group))
+                first, used = i, 0
+            if units > _SLACK_LIMIT:
+                add_node(item, item_run)
+                first, used = i + 1, 0
+            else:
+                if i == first and units > room():
+                    flush()
+                used += units + (1 if i > first else 0)
+        if first < len(block.children):
+            group = _list_slice(block, first, len(block.children))
+            add_node(group, _flatten(group))
+    flush()
+    if len(bodies) > 1:
+        for i, body in enumerate(bodies, 1):
+            body["text"] += f" ({i}/{len(bodies)})"
     return bodies
 
 
@@ -475,7 +510,7 @@ def to_messages(
                     "LIMIT", f"{target} request body exceeds the {limit}-byte budget."
                 )
         return Batch([body], _diagnostics(warnings))
-    doc = parse_document(markdown, policy=policy, max_input_length=max_input_length)
+    doc = _parse_document(markdown, policy=policy, max_input_length=max_input_length)
     text, spans, kinds = _flatten(doc.root)
     warnings = list(doc.warnings)
     if "table" in kinds:

@@ -10,7 +10,43 @@ on:
 permissions:
   contents: read
 jobs:
+  release-inventories:
+    if: startsWith(github.ref, 'refs/tags/v') && inputs.registry == 'npm'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "24"
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: "1.27.x"
+          cache-dependency-path: go.sum
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
+        with:
+          version: "0.10.6"
+      - name: Generate inventories from the tagged sources
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          npm ci --ignore-scripts
+          uv sync --project packages/python --frozen --python 3.12 --no-install-project
+          go mod download
+          bash scripts/release-inventories.sh
+      - name: Attach inventories to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/runtime-sbom.json" "$RUNNER_TEMP/sbom.json" --clobber
   npm:
+    needs: release-inventories
     if: github.ref_type == 'tag' && inputs.registry == 'npm'
     runs-on: ubuntu-latest
     environment: npm
@@ -34,6 +70,18 @@ jobs:
           dist_tag=latest
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then dist_tag=next; fi
           npm publish "$RUNNER_TEMP"/mdto-messages-*.tgz --tag "$dist_tag" --provenance --access public --ignore-scripts
+      - name: Verify published npm provenance
+        run: |
+          version=$(node -p "require('./package.json').version")
+          for attempt in {1..12}; do
+            if npm view "mdto-messages@$version" dist.attestations --json |
+                jq -se 'any(.[]; (.provenance.predicateType? // "") != "")'; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::npm has not reported provenance for mdto-messages@$version"
+          exit 1
   pypi:
     if: github.ref_type == 'tag' && inputs.registry == 'pypi'
     runs-on: ubuntu-latest

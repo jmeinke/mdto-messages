@@ -14,4 +14,4 @@ The original library code is MIT-licensed. Runtime packages are consumed as depe
 | mdit-py-plugins | MIT | Footnote extension |
 | mdurl | MIT | URL handling used by markdown-it-py |
 
-For exact runtime versions and distribution hashes, see the lockfiles and the cross-language SBOM. Go module checksums are in go.sum. The runtime SBOM lists dependencies across all three languages. The separate npm SBOM includes development tooling. TypeScript and the example bundler esbuild are development dependencies. See [runtime inventory](docs/security/runtime-sbom.json).
+For exact runtime versions and distribution hashes, see the lockfiles and the cross-language SBOM. Go module checksums are in go.sum. The runtime SBOM lists dependencies across all three languages. The separate npm SBOM includes development tooling. TypeScript and the example bundler esbuild are development dependencies. Starting with 0.2.0, both inventories are attached to each [GitHub release](https://github.com/jmeinke/mdto-messages/releases).

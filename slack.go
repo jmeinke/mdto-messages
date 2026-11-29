@@ -1,7 +1,9 @@
 package mdto
 
 import (
+	"fmt"
 	"sort"
+	"strings"
 	"unicode/utf16"
 )
 
@@ -50,7 +52,7 @@ func slackInline(c chunk, entities []Entity) []SlackElement {
 	return elements
 }
 
-func slackSection(node *Node, kind string) (SlackElement, bool) {
+func slackSection(node *documentNode, kind string) (SlackElement, bool) {
 	var text stream
 	text.visit(node, false)
 	if text.err != nil || text.length == 0 {
@@ -63,7 +65,7 @@ func slackSection(node *Node, kind string) (SlackElement, bool) {
 	return SlackElement{Type: kind, Elements: slackInline(chunk{text: text.out.String()}, spans)}, true
 }
 
-func inlineOrParagraph(n *Node) bool {
+func inlineOrParagraph(n *documentNode) bool {
 	switch n.Kind {
 	case "text", "strong", "em", "a", "code", "del", "br", "p":
 		return true
@@ -72,7 +74,7 @@ func inlineOrParagraph(n *Node) bool {
 	}
 }
 
-func slackList(node *Node, depth int, out *[]SlackElement) bool {
+func slackList(node *documentNode, depth int, out *[]SlackElement) bool {
 	if depth > 8 {
 		return false
 	}
@@ -101,7 +103,7 @@ func slackList(node *Node, depth int, out *[]SlackElement) bool {
 		if item.Kind != "li" {
 			return false
 		}
-		var body, nested []*Node
+		var body, nested []*documentNode
 		for _, child := range item.Children {
 			if child.Kind == "ul" || child.Kind == "ol" {
 				nested = append(nested, child)
@@ -112,7 +114,7 @@ func slackList(node *Node, depth int, out *[]SlackElement) bool {
 			}
 			body = append(body, child)
 		}
-		entry, ok := slackSection(&Node{Kind: "li", Children: body}, "rich_text_section")
+		entry, ok := slackSection(&documentNode{Kind: "li", Children: body}, "rich_text_section")
 		if !ok {
 			return false
 		}
@@ -132,27 +134,59 @@ func slackList(node *Node, depth int, out *[]SlackElement) bool {
 
 const slackLimit = 3000
 
+// Keep room below Slack's recommended 4000-character text limit for the
+// truncation indicator and multipart suffix, even when escaping expands text.
+const slackFallbackLimit = 3900
+
+func slackFallback(text string) string {
+	remaining := slackFallbackLimit
+	for i, r := range text {
+		switch r {
+		case '&':
+			remaining -= len("&amp;")
+		case '<', '>':
+			remaining -= len("&lt;")
+		default:
+			remaining -= utf16.RuneLen(r)
+		}
+		if remaining < 0 {
+			return textEscape.Replace(text[:i]) + "…"
+		}
+	}
+	return textEscape.Replace(text)
+}
+
 // Slack budgets a body in UTF-16 units of the equivalent text. Reserve two
 // units between document blocks, as in the plain document projection.
 type slackBatch struct {
-	messages []MessageBody
+	messages []SlackBody
 	current  []SlackElement
+	fallback []string
 	length   int
 	loss     bool
 }
 
 func (b *slackBatch) flush() {
 	if len(b.current) > 0 {
-		b.messages = append(b.messages, SlackBody{Blocks: []SlackBlock{{Type: "rich_text", Elements: b.current}}})
+		b.messages = append(b.messages, SlackBody{Text: slackFallback(strings.Join(b.fallback, "\n\n")), Blocks: []SlackBlock{{Type: "rich_text", Elements: b.current}}})
 		b.current = nil
+		b.fallback = nil
 		b.length = 0
 	}
 }
 
-func (b *slackBatch) add(elements []SlackElement, size int) {
+func (b *slackBatch) remaining() int {
+	if len(b.current) == 0 {
+		return slackLimit
+	}
+	return slackLimit - b.length - 2
+}
+
+func (b *slackBatch) add(elements []SlackElement, text string) {
 	if len(elements) == 0 {
 		return
 	}
+	size := units(text)
 	if len(b.current) > 0 {
 		if b.length+2+size > slackLimit {
 			b.flush()
@@ -161,29 +195,45 @@ func (b *slackBatch) add(elements []SlackElement, size int) {
 		}
 	}
 	b.current = append(b.current, elements...)
+	b.fallback = append(b.fallback, text)
 	b.length += size
 }
 
-func flattenNode(node *Node) *stream {
+func flattenNode(node *documentNode) *stream {
 	text := new(stream)
 	text.visit(node, false)
 	return text
 }
 
 func (b *slackBatch) section(text *stream, kind string) {
-	for _, c := range split(text.out.String(), slackLimit) {
-		entities := text.entities
-		if kind == "rich_text_preformatted" {
-			entities = nil
-		}
-		b.add([]SlackElement{{Type: kind, Elements: slackInline(c, entities)}}, units(c.text))
+	entities := text.entities
+	if kind == "rich_text_preformatted" {
+		entities = nil
+	}
+	rest := text.out.String()
+	offset := 0
+	for len(rest) > 0 {
+		end := len(rest)
 		if text.length > slackLimit {
+			end = chunkEnd(rest, b.remaining())
+			if end == 0 {
+				// Leave a supplementary scalar intact if only one unit remains.
+				b.flush()
+				continue
+			}
+		}
+		part := rest[:end]
+		spans := slackInline(chunk{text: part, offset: offset}, entities)
+		b.add([]SlackElement{{Type: kind, Elements: spans}}, part)
+		rest = rest[end:]
+		if rest != "" {
+			offset += units(part)
 			b.flush()
 		}
 	}
 }
 
-func listSlice(node *Node, from, to int) *Node {
+func listSlice(node *documentNode, from, to int) *documentNode {
 	part := *node
 	part.Children = node.Children[from:to]
 	if part.Kind == "ol" {
@@ -193,7 +243,7 @@ func listSlice(node *Node, from, to int) *Node {
 	return &part
 }
 
-func (b *slackBatch) list(node *Node, text *stream) {
+func (b *slackBatch) list(node *documentNode, text *stream) {
 	var native []SlackElement
 	if !slackList(node, 0, &native) {
 		b.loss = true
@@ -201,46 +251,46 @@ func (b *slackBatch) list(node *Node, text *stream) {
 		return
 	}
 	if text.length <= slackLimit {
-		b.add(native, text.length)
+		b.add(native, text.out.String())
 		return
 	}
-	b.flush()
 	from, size := 0, 0
+	var lines []string
 	emit := func(to int) {
 		if from < to {
 			var elements []SlackElement
 			slackList(listSlice(node, from, to), 0, &elements)
-			b.add(elements, size)
-			b.flush()
+			b.add(elements, strings.Join(lines, "\n"))
 		}
 		from, size = to, 0
+		lines = nil
 	}
 	for i := range node.Children {
 		item := flattenNode(listSlice(node, i, i+1))
-		if size+1+item.length > slackLimit {
-			emit(i)
-		}
 		if item.length > slackLimit {
+			emit(i)
 			b.loss = true
 			b.section(item, "rich_text_section")
 			from = i + 1
-		} else {
-			if i > from {
-				size++
-			}
-			size += item.length
+			continue
 		}
+		if len(lines) > 0 {
+			size++ // Each consecutive item contributes one newline.
+		}
+		if size+item.length > b.remaining() {
+			emit(i)
+			b.flush()
+		}
+		size += item.length
+		lines = append(lines, item.out.String())
 	}
 	emit(len(node.Children))
 }
 
-func slackMessages(doc Document, all *stream, policy Policy) (Batch, error) {
-	b := slackBatch{messages: []MessageBody{}}
+func slackMessages(doc document, all *stream, policy Policy) (Batch, error) {
+	var b slackBatch
 	for _, node := range doc.Root.Children {
 		text := flattenNode(node)
-		if text.length > slackLimit {
-			b.flush()
-		}
 		kind := "rich_text_section"
 		switch node.Kind {
 		case "text", "p", "h1", "h2", "h3", "h4", "h5", "h6", "table":
@@ -280,11 +330,18 @@ func slackMessages(doc Document, all *stream, policy Policy) (Batch, error) {
 		warnings = append(warnings, "FORMAT_AS_TEXT")
 	}
 	if blankMessage(all.out.String()) {
-		b.messages = []MessageBody{}
+		b.messages = nil
 		warnings = append(warnings, "EMPTY_MESSAGE")
 	}
 	if policy == Strict && len(warnings) > 0 {
 		return Batch{}, ErrLoss
 	}
-	return Batch{Messages: b.messages, Diagnostics: notices(warnings)}, nil
+	messages := make([]MessageBody, len(b.messages))
+	for i, body := range b.messages {
+		if len(b.messages) > 1 {
+			body.Text += fmt.Sprintf(" (%d/%d)", i+1, len(b.messages))
+		}
+		messages[i] = body
+	}
+	return Batch{Messages: messages, Diagnostics: notices(warnings)}, nil
 }

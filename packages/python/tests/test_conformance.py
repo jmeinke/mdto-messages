@@ -78,16 +78,15 @@ class Conformance(unittest.TestCase):
                         (f["text"], f["html"], f["warnings"]),
                     )
 
-    def test_chunk_boundaries(self):
-        from mdto_messages.buffer import DraftBuffer
+    def test_public_api_exposes_only_conversion_and_message_operations(self):
+        from importlib.util import find_spec
 
-        md = "👩🏽‍💻 **hello**"
-        raw = md.encode()
-        for i in range(len(raw) + 1):
-            b = DraftBuffer()
-            b.append(raw[:i])
-            b.append(raw[i:])
-            self.assertEqual(b.finish(), convert(md))
+        import mdto_messages
+
+        self.assertIsNone(find_spec("mdto_messages.buffer"))
+        self.assertIsNone(find_spec("mdto_messages.document"))
+        for name in ("parse_document", "Document", "Node"):
+            self.assertFalse(hasattr(mdto_messages, name))
 
     def test_telegram_split(self):
         from mdto_messages import to_messages
@@ -110,7 +109,8 @@ class Conformance(unittest.TestCase):
     def test_mixed_unicode_properties(self):
         import random
 
-        from mdto_messages import parse_document, to_messages
+        from mdto_messages import to_messages
+        from mdto_messages.core import _parse_document
 
         rng = random.Random(117)
         atoms = [
@@ -125,7 +125,7 @@ class Conformance(unittest.TestCase):
         ]
         for _ in range(80):
             draft = " ".join(rng.choices(atoms, k=8))
-            document = parse_document(draft)
+            document = _parse_document(draft)
 
             def text(node):
                 return node.text or "".join(text(child) for child in node.children)
@@ -144,15 +144,12 @@ class Conformance(unittest.TestCase):
             self.assertEqual("".join(e["text"] for e in elements), expected)
 
     def test_document_normalization(self):
-        from mdto_messages import parse_document
-        from mdto_messages.buffer import DraftBuffer
+        from mdto_messages.core import _parse_document
 
         self.assertEqual(
-            parse_document("a&#13;b").root.children[0].children[0].text, "a\nb"
+            _parse_document("a&#13;b").root.children[0].children[0].text, "a\nb"
         )
-        buf = DraftBuffer()
-        buf.append("\ufeff# Title".encode())
-        self.assertEqual(buf.finish("html").html, "<h1>Title</h1>")
+        self.assertEqual(convert("\ufeff# Title", "html").html, "<h1>Title</h1>")
         self.assertEqual(
             [
                 d["code"]
@@ -174,6 +171,91 @@ class Conformance(unittest.TestCase):
         )
         with self.assertRaisesRegex(ConversionError, "^LIMIT:"):
             to_messages(long + " **b**", "telegram")
+
+    def test_slack_notification_text_tracks_the_blocks_in_each_message(self):
+        from mdto_messages import to_messages
+
+        first = "A" * 3000
+        messages = to_messages(first + "\n\n3. **Three**\n4. Four", "slack").messages
+        self.assertEqual(
+            [body["text"] for body in messages],
+            [
+                first + " (1/2)",
+                "3. Three\n4. Four (2/2)",
+            ],
+        )
+        self.assertTrue(all(body["mrkdwn"] is False for body in messages))
+
+    def test_slack_fallback_escapes_controls_and_preserves_complete_entities(self):
+        from mdto_messages import to_messages
+
+        def code_message(text):
+            return to_messages(f"`{text}`", "slack").messages[0]
+
+        for literal, expected in [
+            ("<&>", "&lt;&amp;&gt;"),
+            ("&" * 780, "&amp;" * 780),
+            ("&" * 779 + "abc😀z", "&amp;" * 779 + "abc😀…"),
+            ("&" * 779 + "abcd😀", "&amp;" * 779 + "abcd…"),
+            ("&" * 779 + "ab<&", "&amp;" * 779 + "ab…"),
+        ]:
+            with self.subTest(literal=literal[:10], length=len(literal)):
+                message = code_message(literal)
+                self.assertEqual(message["text"], expected)
+                section = message["blocks"][0]["elements"][0]
+                self.assertEqual(section["elements"][0]["text"], literal)
+
+    def test_slack_packs_large_sections_with_their_neighbors(self):
+        from mdto_messages import to_messages
+
+        label = "😀" * 1501
+        messages = to_messages(
+            f"hi!\n\n> [{label}](https://example.org)\n\nbye", "slack"
+        ).messages
+        self.assertEqual(
+            [m["text"] for m in messages],
+            [
+                "hi!\n\n" + "😀" * 1497 + " (1/2)",
+                "😀" * 4 + "\n\nbye (2/2)",
+            ],
+        )
+        sections = [m["blocks"][0]["elements"] for m in messages]
+        for block in [sections[0][-1], sections[1][0]]:
+            self.assertEqual(block["type"], "rich_text_quote")
+            self.assertEqual(block["elements"][0]["url"], "https://example.org")
+
+    def test_slack_packs_whole_list_items_beside_other_blocks(self):
+        from mdto_messages import to_messages
+
+        draft = "p" * 1500 + "\n\n9. " + "a" * 1400 + "\n10. " + "b" * 1700 + "\n\nEnd."
+        messages = to_messages(draft, "slack", policy="strict").messages
+        self.assertEqual(len(messages), 2)
+        groups = [m["blocks"][0]["elements"] for m in messages]
+        self.assertEqual(groups[0][1]["offset"], 8)
+        self.assertEqual(groups[1][0]["offset"], 9)
+        self.assertTrue(messages[1]["text"].endswith("\n\nEnd. (2/2)"))
+
+    def test_slack_keeps_small_blocks_and_supplementary_scalars_whole(self):
+        from mdto_messages import to_messages
+
+        prefix = "a" * 2997
+        for next_block in ("ok", "😀" * 1501):
+            suffixes = ["ok"] if next_block == "ok" else ["😀" * 1500, "😀"]
+            bodies = to_messages(prefix + "\n\n" + next_block, "slack").messages
+            expected = [prefix, *suffixes]
+            self.assertEqual(
+                [b["text"] for b in bodies],
+                [f"{text} ({i}/{len(expected)})" for i, text in enumerate(expected, 1)],
+            )
+
+    def test_slack_oversized_list_item_fills_previous_and_next_parts(self):
+        from mdto_messages import to_messages
+
+        draft = "Start\n\n- " + "x" * 3100 + "\n- done\n\nEnd"
+        messages = to_messages(draft, "slack").messages
+        self.assertEqual(len(messages), 2)
+        self.assertEqual(messages[0]["text"], "Start\n\n- " + "x" * 2991 + " (1/2)")
+        self.assertEqual(messages[1]["text"], "x" * 109 + "\n\n- done\n\nEnd (2/2)")
 
     def test_slack_native_blocks(self):
         from mdto_messages import to_messages
@@ -288,11 +370,12 @@ class Conformance(unittest.TestCase):
     def test_document_and_message_rendering_need_no_html_serialization(self):
         from unittest.mock import patch
 
-        from mdto_messages import parse_document, to_messages
+        from mdto_messages import to_messages
+        from mdto_messages.core import _parse_document
 
         markdown = "Read [**news**](https://example.org?a=1&amp;b=2)."
         with patch("mdto_messages.core.serialize_html", side_effect=AssertionError):
-            link = parse_document(markdown).root.children[0].children[1]
+            link = _parse_document(markdown).root.children[0].children[1]
             self.assertEqual(
                 (link.kind, link.url), ("a", "https://example.org?a=1&b=2")
             )

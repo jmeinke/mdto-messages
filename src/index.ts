@@ -8,8 +8,7 @@ export {
   type Result,
   type ErrorCode,
 } from "./api.js";
-export { convert, parseDocument, type Document } from "./render.js";
-export type { DocumentNode } from "./fragment.js";
+export { convert } from "./render.js";
 export {
   toMessages,
   type ApiTarget,

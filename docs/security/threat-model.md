@@ -4,7 +4,7 @@ Untrusted Markdown enters a native batch parser. The converter may allocate memo
 
 | Boundary | Enforced limit or behavior |
 |---|---|
-| Input | 32,768 UTF-16 units by default, configurable through 131,072 units. Invalid Unicode and forbidden control characters produce INVALID_INPUT. Byte buffers hold up to 131072 bytes. |
+| Input | 32,768 UTF-16 units by default, configurable through 131,072 units. Invalid Unicode and forbidden control characters produce INVALID_INPUT. |
 | Traversal | At most 8192 visited nodes and depth 48, with native parser structures affecting the boundary for borderline inputs. |
 | Tables | At most 32 columns and 256 body rows. Repeated labels are checked before expansion. |
 | Intermediate work | Cumulative rendered fragment text and HTML capped at 4194304 UTF-16 units. |
@@ -13,6 +13,6 @@ Untrusted Markdown enters a native batch parser. The converter may allocate memo
 | Recipients | Discord content disables mentions; Slack uses text/link elements; Telegram uses explicit entities. Formatting is created by the converter. |
 | CI | Read-only contents token, immutable action revisions, registry permissions isolated to explicit environment-gated release jobs, pinned secret scanner with verified checksum. |
 
-The parser runs before tree limits are applied. An input byte ceiling bounds request size but is not a wall-clock deadline or a process memory sandbox. If hard latency or memory isolation is needed, place the converter in a worker with limits enforced by the host. User-authored links can still point to misleading HTTP destinations. Security checks attest to the recorded build and published advisory data on the date tested.
+The parser runs before tree limits are applied. An input limit in UTF-16 units bounds request size but is not a wall-clock deadline or a process memory sandbox. If hard latency or memory isolation is needed, place the converter in a worker with limits enforced by the host. User-authored links can still point to misleading HTTP destinations. Security checks attest to the recorded build and published advisory data on the date tested.
 
 Tests cover literal raw HTML, unsafe/relative links, strict loss handling, malformed Unicode, size limits, document projection, repeatable output, code/message boundaries and per-language parser behavior. Go adds native fuzzing and race detection.

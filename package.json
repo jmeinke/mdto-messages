@@ -1,15 +1,11 @@
 {
   "name": "mdto-messages",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    },
-    "./buffer": {
-      "types": "./dist/buffer.d.ts",
-      "import": "./dist/buffer.js"
     }
   },
   "types": "./dist/index.d.ts",
@@ -21,7 +17,7 @@
     "docs/licenses/entities.txt"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node -e \"require('node:fs').rmSync('dist', {recursive: true, force: true})\" && tsc -p tsconfig.json",
     "test": "npm run build && node --test",
     "prepack": "npm run build",
     "build:example": "npm run build && node scripts/build-browser-example.mjs"
@@ -36,7 +32,7 @@
     "typescript": "5.9.3"
   },
   "license": "MIT",
-  "description": "Render Markdown for messaging apps, chat APIs and email with offline TypeScript conversion.",
+  "description": "Convert LLM Markdown to WhatsApp, Telegram entities, Slack Block Kit, Discord, Teams and email HTML.",
   "sideEffects": false,
   "engines": {
     "node": ">=20.19.0"
@@ -46,7 +42,7 @@
     "url": "git+https://github.com/jmeinke/mdto-messages.git"
   },
   "author": "Jerome Meinke (https://github.com/jmeinke)",
-  "homepage": "https://github.com/jmeinke/mdto-messages#readme",
+  "homepage": "https://mdtochat.com",
   "bugs": {
     "url": "https://github.com/jmeinke/mdto-messages/issues"
   },
@@ -58,6 +54,16 @@
     "slack",
     "whatsapp",
     "google-chat",
-    "email"
+    "email",
+    "discord",
+    "microsoft-teams",
+    "threema",
+    "viber",
+    "signal",
+    "block-kit",
+    "telegram-bot",
+    "telegram-entities",
+    "markdown-converter",
+    "html-email"
   ]
 }

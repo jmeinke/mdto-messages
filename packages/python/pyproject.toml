@@ -4,19 +4,30 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mdto-messages"
-version = "0.1.0"
+version = "0.2.0"
 license = "MIT"
 license-files = ["LICENSE"]
 readme = "README.md"
 requires-python = ">=3.10"
-description = "Offline Markdown conversion for messaging and email"
+description = "Convert LLM Markdown to WhatsApp, Telegram entities, Slack Block Kit, Discord, Teams and email HTML."
 authors = [{ name = "Jerome Meinke" }]
-keywords = ["markdown", "chatbot", "llm", "telegram", "slack", "whatsapp"]
+keywords = [
+    "markdown", "markdown-converter", "chatbot", "llm", "ai", "agent",
+    "whatsapp", "telegram", "telegram-bot", "telegram-entities", "slack", "block-kit",
+    "discord", "microsoft-teams", "threema", "viber", "signal", "html-email",
+]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Topic :: Communications :: Chat",
+    "Topic :: Communications :: Email",
     "Typing :: Typed",
     "Topic :: Text Processing :: Markup :: Markdown",
 ]
@@ -27,7 +38,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/jmeinke/mdto-messages"
+Homepage = "https://mdtochat.com"
+Documentation = "https://github.com/jmeinke/mdto-messages/blob/main/docs/api.md"
+Changelog = "https://github.com/jmeinke/mdto-messages/blob/main/CHANGELOG.md"
 Issues = "https://github.com/jmeinke/mdto-messages/issues"
 Repository = "https://github.com/jmeinke/mdto-messages"
 

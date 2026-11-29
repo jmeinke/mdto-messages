@@ -5,22 +5,22 @@ from html import escape
 
 
 @dataclass
-class Node:
+class _Node:
     kind: str
-    children: list["Node"] = field(default_factory=list)
+    children: list["_Node"] = field(default_factory=list)
     text: str | None = None
     url: str | None = None
     start: int | None = None
 
 
 @dataclass
-class Document:
-    root: Node
+class _Document:
+    root: _Node
     warnings: tuple[str, ...]
     version: int = 1
 
     def to_dict(self) -> dict:
-        def serialize(n: Node) -> dict:
+        def serialize(n: _Node) -> dict:
             obj = {"kind": n.kind, "children": [serialize(c) for c in n.children]}
             for key in ("text", "url", "start"):
                 value = getattr(n, key)
@@ -35,11 +35,11 @@ class Document:
         }
 
 
-def text_nodes(value: str) -> list[Node]:
-    return [Node("text", text=value)] if value else []
+def text_nodes(value: str) -> list[_Node]:
+    return [_Node("text", text=value)] if value else []
 
 
-def _opening(n: Node) -> str:
+def _opening(n: _Node) -> str:
     if n.kind == "a":
         return f'<a href="{escape(n.url or "", quote=True)}">'
     if n.kind == "ol" and n.start != 1:
@@ -47,7 +47,7 @@ def _opening(n: Node) -> str:
     return f"<{n.kind}>"
 
 
-def html_units(nodes: list[Node]) -> int:
+def html_units(nodes: list[_Node]) -> int:
     """Measure exactly the serialized UTF-16 size without generating HTML."""
     size = 0
     for node in nodes:
@@ -62,7 +62,7 @@ def html_units(nodes: list[Node]) -> int:
     return size
 
 
-def serialize_html(nodes: list[Node]) -> str:
+def serialize_html(nodes: list[_Node]) -> str:
     parts = []
     for node in nodes:
         if node.kind == "text":
@@ -75,7 +75,7 @@ def serialize_html(nodes: list[Node]) -> str:
     return "".join(parts)
 
 
-def normalize_nodes(nodes: list[Node]) -> list[Node]:
+def normalize_nodes(nodes: list[_Node]) -> list[_Node]:
     """Join adjacent literals before normalizing CRLF across token boundaries."""
     result = []
     pending = []
@@ -83,7 +83,7 @@ def normalize_nodes(nodes: list[Node]) -> list[Node]:
     def flush():
         if pending:
             value = "".join(pending).replace("\r\n", "\n").replace("\r", "\n")
-            result.append(Node("text", text=value))
+            result.append(_Node("text", text=value))
             pending.clear()
 
     for node in nodes:

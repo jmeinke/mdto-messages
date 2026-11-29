@@ -3,6 +3,7 @@ package mdto
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"slices"
@@ -61,7 +62,7 @@ func FuzzConvert(f *testing.F) {
 			if html.HTML == nil || !utf8.ValidString(*html.HTML) {
 				t.Fatal("invalid HTML output encoding")
 			}
-			if _, e := ParseDocument(s); e != nil {
+			if _, e := parseDocument(s, Options{}); e != nil {
 				t.Fatalf("failed to project generated HTML: %v", e)
 			}
 		}
@@ -233,7 +234,7 @@ func TestNumericReferencesUsePortableScalars(t *testing.T) {
 	if err != nil || result.Text != strings.Repeat("�", 7) {
 		t.Fatalf("unexpected numeric reference result %q, %v", result.Text, err)
 	}
-	if _, err = ParseDocument("&#12;&#127;&#128;"); err != nil {
+	if _, err = parseDocument("&#12;&#127;&#128;", Options{}); err != nil {
 		t.Fatalf("numeric references must produce a valid semantic document: %v", err)
 	}
 }
@@ -290,7 +291,7 @@ func TestReviewStructureAndInputNormalization(t *testing.T) {
 			t.Errorf("BOM heading: %q, %v", got.Text, err)
 		}
 	}
-	doc, err := ParseDocument("A&#13;B")
+	doc, err := parseDocument("A&#13;B", Options{})
 	if err != nil || *doc.Root.Children[0].Children[0].Text != "A\nB" {
 		t.Errorf("carriage return in IR: %+v, %v", doc, err)
 	}
@@ -390,7 +391,7 @@ func TestInternationalDestination(t *testing.T) {
 		{"https://" + strings.Repeat("ä", 64) + ".de", ""},
 		{"https://müller.de:invalid", ""},
 	} {
-		d, err := ParseDocument("[Link](" + tc.input + ")")
+		d, err := parseDocument("[Link]("+tc.input+")", Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -428,7 +429,7 @@ func TestSemanticNodesAndHTMLBudgetMatch(t *testing.T) {
 			t.Errorf("%s: serialized %d units, accounted for %d", target, actual, value.htmlUnits)
 		}
 	}
-	doc, err := ParseDocument(input)
+	doc, err := parseDocument(input, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -448,7 +449,7 @@ func TestSlackMixedBlocksAndLongMessages(t *testing.T) {
 		t.Fatalf("mixed list/table: %+v %+v", blocks, batch.Diagnostics)
 	}
 	batch, err = ToMessagesWith("- a\n- b\n\n"+strings.Repeat("😀", 2000), Slack, Options{Policy: Strict})
-	if err != nil || len(batch.Messages) != 3 || batch.Messages[0].(SlackBody).Blocks[0].Elements[0].Type != "rich_text_list" {
+	if err != nil || len(batch.Messages) != 2 || batch.Messages[0].(SlackBody).Blocks[0].Elements[0].Type != "rich_text_list" {
 		t.Fatalf("long mixed draft: %v %+v", err, batch.Diagnostics)
 	}
 }
@@ -478,7 +479,12 @@ func TestSlackSplitsOrderedListAtItemBoundaries(t *testing.T) {
 		t.Fatalf("ordered list split: %v", err)
 	}
 	for i, message := range batch.Messages {
-		list := message.(SlackBody).Blocks[0].Elements[0]
+		body := message.(SlackBody)
+		want := fmt.Sprintf("%d. %s (%d/2)", i+3, x, i+1)
+		if body.Text != want || body.Mrkdwn {
+			t.Errorf("body %d: incorrect plain-text fallback", i+1)
+		}
+		list := body.Blocks[0].Elements[0]
 		if list.Type != "rich_text_list" || list.Offset != 2+i || len(list.Elements) != 1 || list.Elements[0].Elements[0].Text != x {
 			t.Fatalf("body %d lost its list numbering or text", i)
 		}
@@ -488,19 +494,65 @@ func TestSlackSplitsOrderedListAtItemBoundaries(t *testing.T) {
 func TestSlackSplitsOnlyOversizedItemAsText(t *testing.T) {
 	md := "1. one\n2. " + strings.Repeat("x", 3100) + "\n3. last"
 	batch, err := ToMessages(md, Slack)
-	if err != nil || len(batch.Messages) != 4 || !slices.Equal(codes(batch.Diagnostics), []string{"FORMAT_AS_TEXT"}) {
+	if err != nil || len(batch.Messages) != 2 || !slices.Equal(codes(batch.Diagnostics), []string{"FORMAT_AS_TEXT"}) {
 		t.Fatalf("oversized item: %v, diagnostics %v", err, batch.Diagnostics)
 	}
-	first := batch.Messages[0].(SlackBody).Blocks[0].Elements[0]
-	last := batch.Messages[3].(SlackBody).Blocks[0].Elements[0]
-	if first.Type != "rich_text_list" || last.Type != "rich_text_list" || last.Offset != 2 {
+	first := batch.Messages[0].(SlackBody).Blocks[0].Elements
+	last := batch.Messages[1].(SlackBody).Blocks[0].Elements
+	if len(first) != 2 || len(last) != 2 || first[0].Type != "rich_text_list" || last[1].Type != "rich_text_list" || last[1].Offset != 2 {
 		t.Fatal("representable items lost their list numbering")
 	}
-	for _, idx := range []int{1, 2} {
-		e := batch.Messages[idx].(SlackBody).Blocks[0].Elements[0]
-		if e.Type != "rich_text_section" || units(e.Elements[0].Text) > slackLimit {
-			t.Errorf("invalid chunk %d", idx)
+	if first[1].Type != "rich_text_section" || last[0].Type != "rich_text_section" ||
+		first[1].Elements[0].Text+last[0].Elements[0].Text != "2. "+strings.Repeat("x", 3100) {
+		t.Fatal("oversized item lost content or type")
+	}
+}
+
+func TestSlackPacksStyledSectionsAtScalarBoundaries(t *testing.T) {
+	for _, length := range []int{2995, 2996, 2997} {
+		prefix := strings.Repeat("a", length)
+		emoji := strings.Repeat("😀", 1501)
+		batch, err := ToMessagesWith(prefix+"\n\n**"+emoji+"**\n\ntail", Slack, Options{Policy: Strict})
+		if err != nil {
+			t.Fatal(err)
 		}
+		var formatted strings.Builder
+		for _, message := range batch.Messages {
+			body := message.(SlackBody)
+			for _, el := range body.Blocks[0].Elements {
+				for _, span := range el.Elements {
+					if style, ok := span.Style.(SlackTextStyle); ok && style["bold"] {
+						formatted.WriteString(span.Text)
+					}
+				}
+			}
+		}
+		if formatted.String() != emoji {
+			t.Fatalf("lost styled scalars with %d-unit prefix", length)
+		}
+		want := 1
+		if length <= 2996 {
+			want = 2
+		}
+		first := batch.Messages[0].(SlackBody)
+		last := batch.Messages[len(batch.Messages)-1].(SlackBody)
+		if len(first.Blocks[0].Elements) != want || strings.Contains(last.Text, "😀\n\ntail") != (length == 2997) {
+			t.Fatalf("wrong occupied boundaries with %d-unit prefix", length)
+		}
+	}
+}
+
+func TestSlackPacksLongListAroundAdjacentSections(t *testing.T) {
+	item := strings.Repeat("a", 1495)
+	batch, err := ToMessagesWith("intro\n\n1. "+item+"\n2. "+item+"\n3. end\n\nnext", Slack, Options{Policy: Strict})
+	if err != nil || len(batch.Messages) != 2 {
+		t.Fatalf("native list packing: %v / %d", err, len(batch.Messages))
+	}
+	first := batch.Messages[0].(SlackBody)
+	last := batch.Messages[1].(SlackBody)
+	if first.Text != "intro\n\n1. "+item+" (1/2)" || last.Text != "2. "+item+"\n3. end\n\nnext (2/2)" ||
+		last.Blocks[0].Elements[0].Offset != 1 {
+		t.Fatal("list numbering or adjacent sections lost")
 	}
 }
 
@@ -529,6 +581,42 @@ func TestDiscordSplitsAfterCanonicalizingDestinations(t *testing.T) {
 			if got := units(m.(DiscordBody).Content); got > 2000 {
 				t.Fatalf("Discord message has %d UTF-16 units after URL canonicalization", got)
 			}
+		}
+	}
+}
+
+func TestSlackEscapesFallbackAndPreservesBlocks(t *testing.T) {
+	input := "`<!channel> & <@U123>`"
+	got, err := ToMessages(input, Slack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := got.Messages[0].(SlackBody)
+	if body.Text != "&lt;!channel&gt; &amp; &lt;@U123&gt;" || body.Mrkdwn {
+		t.Fatalf("fallback: %q", body.Text)
+	}
+	if blockText := body.Blocks[0].Elements[0].Elements[0].Text; blockText != "<!channel> & <@U123>" {
+		t.Fatalf("block: %q", blockText)
+	}
+}
+
+func TestSlackEscapedFallbackBudget(t *testing.T) {
+	const ampCount = 779
+	amps := strings.Repeat("&", ampCount)
+	escaped := strings.Repeat("&amp;", ampCount)
+	for _, tc := range []struct{ tail, want string }{
+		{"😀abc", "😀abc"}, // 3895 + 5 UTF-16 units exactly fits.
+		{"😀abcd", "😀abc…"},
+		{"aaaa😀", "aaaa…"}, // A supplementary scalar needs two units.
+		{"a&", "a…"},       // An escape must fit in full.
+	} {
+		got, err := ToMessages("`"+amps+tc.tail+"`", Slack)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := got.Messages[0].(SlackBody)
+		if body.Text != escaped+tc.want {
+			t.Errorf("wrong fallback suffix for %q", tc.tail)
 		}
 	}
 }

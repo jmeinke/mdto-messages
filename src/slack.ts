@@ -1,4 +1,4 @@
-import { chunks, flatten, type Entity } from "./flatten.js";
+import { chunkEnd, flatten, type Entity } from "./flatten.js";
 import type { DocumentNode } from "./fragment.js";
 type SlackElement = ({ type: "text" } | { type: "link"; url: string }) & {
   text: string;
@@ -23,6 +23,8 @@ type Block =
       elements: SlackElement[];
     };
 export interface SlackBody {
+  text: string;
+  mrkdwn: false;
   blocks: {
     type: "rich_text";
     elements: Block[];
@@ -120,6 +122,23 @@ function listBlocks(node: DocumentNode, indent: number): Block[] | undefined {
 }
 
 const SLACK_LIMIT = 3000;
+// Leave room under Slack’s recommended 4,000 characters for multipart labels.
+const FALLBACK_LIMIT = 3900;
+const fallbackEscapes: Record<string, string | undefined> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+};
+function fallbackText(text: string): string {
+  let encoded = "";
+  for (const scalar of text) {
+    const escaped = fallbackEscapes[scalar] ?? scalar;
+    if (encoded.length + escaped.length > FALLBACK_LIMIT) return encoded + "…";
+    encoded += escaped;
+  }
+  return encoded;
+}
+
 type Run = ReturnType<typeof flatten>;
 
 function hasNativeStructure(node: DocumentNode): boolean {
@@ -154,18 +173,27 @@ export function renderSlack(root: DocumentNode): {
 } {
   const messages: SlackBody[] = [];
   let elements: Block[] = [];
-  let used = 0;
+  let fallback = "";
   let simplified = false;
   function flush() {
-    if (elements.length)
-      messages.push({ blocks: [{ type: "rich_text", elements }] });
+    if (elements.length) {
+      messages.push({
+        text: fallbackText(fallback),
+        mrkdwn: false,
+        blocks: [{ type: "rich_text", elements }],
+      });
+    }
     elements = [];
-    used = 0;
+    fallback = "";
   }
 
-  function append(blocks: Block[], length: number) {
-    if (elements.length && used + 2 + length > SLACK_LIMIT) flush();
-    used += (elements.length ? 2 : 0) + length;
+  function available(): number {
+    return SLACK_LIMIT - fallback.length - (elements.length ? 2 : 0);
+  }
+
+  function append(blocks: Block[], text: string) {
+    if (text.length > available()) flush();
+    fallback += (elements.length ? "\n\n" : "") + text;
     elements.push(...blocks);
   }
 
@@ -177,7 +205,7 @@ export function renderSlack(root: DocumentNode): {
     if (isList(node)) {
       const blocks = run.text.length <= SLACK_LIMIT && listBlocks(node, 0);
       if (blocks && blocks.length) {
-        append(blocks, run.text.length);
+        append(blocks, run.text);
         return;
       }
       simplified = true;
@@ -196,19 +224,23 @@ export function renderSlack(root: DocumentNode): {
     }
     if (!run.text.length) return;
     if (run.text.length <= SLACK_LIMIT) {
-      append([section(run, type)], run.text.length);
+      append([section(run, type)], run.text);
       return;
     }
-    flush();
-    for (const chunk of chunks(run.text, SLACK_LIMIT)) {
-      append([section(run, type, chunk.start, chunk.text)], chunk.text.length);
-      flush();
+    let start = 0;
+    while (start < run.text.length) {
+      const end = chunkEnd(run.text, start, available());
+      if (end > start) {
+        const text = run.text.slice(start, end);
+        append([section(run, type, start, text)], text);
+        start = end;
+      }
+      if (start < run.text.length) flush();
     }
   }
 
-  // Start a new body at an item boundary and preserve ordered list offsets.
+  // Keep whole list items together and preserve their original numbering.
   function longList(node: DocumentNode) {
-    flush();
     const slice = (from: number, to: number): DocumentNode => ({
       ...node,
       start: (node.start ?? 1) + from,
@@ -219,13 +251,14 @@ export function renderSlack(root: DocumentNode): {
     function emit(end: number) {
       const part = slice(start, end);
       addBlock(part, flatten(part));
-      flush();
       start = end;
       length = 0;
     }
     for (let i = 0; i < node.children.length; i++) {
       const itemLength = flatten(slice(i, i + 1)).text.length;
-      if (i > start && length + 1 + itemLength > SLACK_LIMIT) emit(i);
+      if (i > start && length + 1 + itemLength > available()) emit(i);
+      if (i === start && itemLength <= SLACK_LIMIT && itemLength > available())
+        flush();
       length += (i > start ? 1 : 0) + itemLength;
       if (itemLength > SLACK_LIMIT) emit(i + 1);
     }
@@ -238,5 +271,9 @@ export function renderSlack(root: DocumentNode): {
     else addBlock(node, run);
   }
   flush();
+  if (messages.length > 1) {
+    for (const [index, body] of messages.entries())
+      body.text += ` (${index + 1}/${messages.length})`;
+  }
   return { messages, simplified };
 }

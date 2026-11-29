@@ -180,9 +180,13 @@ class Conformance(unittest.TestCase):
 
         first = "A" * 3000
         messages = to_messages(first + "\n\n3. **Three**\n4. Four", "slack").messages
-        self.assertEqual([body["text"] for body in messages], [
-            first + " (1/2)", "3. Three\n4. Four (2/2)",
-        ])
+        self.assertEqual(
+            [body["text"] for body in messages],
+            [
+                first + " (1/2)",
+                "3. Three\n4. Four (2/2)",
+            ],
+        )
         self.assertTrue(all(body["mrkdwn"] is False for body in messages))
 
     def test_slack_fallback_escapes_controls_and_preserves_complete_entities(self):

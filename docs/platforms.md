@@ -27,7 +27,7 @@ Pass the complete Markdown document to `convert`. WhatsApp and Google Chat use b
 - Stop: Cafe · Time: 12:30
 ```
 
-Each source row becomes one bullet, including for numeric data. Long rows can wrap on the device. A missing header uses its column number, an empty value displays as `—`, and a header-only table retains its headings. Named web links use `Label: URL` after destination validation. WhatsApp Cloud and Google Chat API messages use this same visible text within their existing message envelopes and size limits.
+Each source row becomes one bullet, including for numeric data. Long rows can wrap on the device. A missing header uses its column number, an empty value displays as `—`, and a header-only table retains its headings. Named web links use `Label: URL` after destination validation. Email links keep the `Label (mailto:address)` form. When pasting a styled link or a link followed by punctuation, check where the receiving app ends the clickable URL. WhatsApp Cloud and Google Chat API messages use this same visible text within their existing message envelopes and size limits.
 
 Email drafts return semantic HTML and a readable text alternative with labeled rows. Plaintext uses those labels and paragraph breaks without chat markers. Applications select clipboard formats and handle conversion-limit errors. For Slack and Teams, test rich paste in the target editor separately from API delivery. The offline fixtures verify generated content; clipboard fidelity in individual client versions requires a paste test.
 

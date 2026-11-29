@@ -266,5 +266,128 @@
     "text": "Docs: https://xn--mllr-0ra660c.de/a%2Fb?x=1&y=2",
     "html": null,
     "warnings": []
+  },
+  {
+    "name": "Whole website example: signal",
+    "input": "## Weekend plan\n\n- **Saturday:** hiking\n- **Sunday:** brunch\n\nDetails: [Meetup](https://example.com/meetup)",
+    "target": "signal",
+    "text": "Weekend plan\n\n- Saturday: hiking\n- Sunday: brunch\n\nDetails: Meetup (https://example.com/meetup)",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "Whole website example: gmail",
+    "input": "## Follow-up from our meeting\n\nThanks for your time. **Next steps:**\n\n- Review the proposal\n- Confirm the start date\n\n| Task | Owner |\n| --- | --- |\n| Review | Alex |\n| Schedule | Sam |\n\n[Read the proposal](https://example.com/proposal)",
+    "target": "email",
+    "text": "Follow-up from our meeting\n\nThanks for your time. Next steps:\n\n- Review the proposal\n- Confirm the start date\n\nTask: Review\nOwner: Alex\n\nTask: Schedule\nOwner: Sam\n\nRead the proposal (https://example.com/proposal)",
+    "html": "<h2>Follow-up from our meeting</h2><p>Thanks for your time. <strong>Next steps:</strong></p><ul><li>Review the proposal</li><li>Confirm the start date</li></ul><table><thead><tr><th>Task</th><th>Owner</th></tr></thead><tbody><tr><td>Review</td><td>Alex</td></tr><tr><td>Schedule</td><td>Sam</td></tr></tbody></table><p><a href=\"https://example.com/proposal\">Read the proposal</a></p>",
+    "warnings": []
+  },
+  {
+    "name": "Whole website example: outlook",
+    "input": "## Project status\n\nThe release is **ready for review**.\n\n| Milestone | Status |\n| --- | --- |\n| Testing | Complete |\n| Approval | Pending |\n\n1. Review the checklist\n2. Confirm approval\n\n[Open the checklist](https://example.com/checklist)",
+    "target": "email",
+    "text": "Project status\n\nThe release is ready for review.\n\nMilestone: Testing\nStatus: Complete\n\nMilestone: Approval\nStatus: Pending\n\n1. Review the checklist\n2. Confirm approval\n\nOpen the checklist (https://example.com/checklist)",
+    "html": "<h2>Project status</h2><p>The release is <strong>ready for review</strong>.</p><table><thead><tr><th>Milestone</th><th>Status</th></tr></thead><tbody><tr><td>Testing</td><td>Complete</td></tr><tr><td>Approval</td><td>Pending</td></tr></tbody></table><ol><li>Review the checklist</li><li>Confirm approval</li></ol><p><a href=\"https://example.com/checklist\">Open the checklist</a></p>",
+    "warnings": []
+  },
+  {
+    "name": "Whole website example: telegram",
+    "input": "## Release notes\n\n**Version 2 is ready.** Please read the *upgrade notes*.\n\n- Faster search\n- Updated settings\n\nRun `app --version` to check your version.",
+    "target": "telegram",
+    "text": "**Release notes**\n\n**Version 2 is ready.** Please read the __upgrade notes__.\n\n- Faster search\n- Updated settings\n\nRun `app --version` to check your version.",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "Whole website example: slack",
+    "input": "## Deployment update\n\n**Staging is ready.** Run `npm test` before approval.\n\n- Review the changes\n- Check the dashboard\n\n| Service | Status |\n| --- | --- |\n| API | Ready |\n| Worker | Reviewing |\n\n[Open the dashboard](https://example.com/dashboard)",
+    "target": "slack",
+    "text": "Deployment update\n\nStaging is ready. Run npm test before approval.\n\n- Review the changes\n- Check the dashboard\n\nService: API\nStatus: Ready\n\nService: Worker\nStatus: Reviewing\n\nOpen the dashboard (https://example.com/dashboard)",
+    "html": "<h2>Deployment update</h2><p><strong>Staging is ready.</strong> Run <code>npm test</code> before approval.</p><ul><li>Review the changes</li><li>Check the dashboard</li></ul><p>Service: API<br>Status: Ready<br><br>Service: Worker<br>Status: Reviewing</p><p><a href=\"https://example.com/dashboard\">Open the dashboard</a></p>",
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "Whole website example: teams",
+    "input": "## Weekly status\n\n**On schedule** for Friday.\n\n| Workstream | Next step |\n| --- | --- |\n| Design | Final review |\n| Engineering | Release checks |\n\n- Add feedback today\n- Confirm owners tomorrow",
+    "target": "teams",
+    "text": "Weekly status\n\nOn schedule for Friday.\n\nWorkstream: Design\nNext step: Final review\n\nWorkstream: Engineering\nNext step: Release checks\n\n- Add feedback today\n- Confirm owners tomorrow",
+    "html": "<h2>Weekly status</h2><p><strong>On schedule</strong> for Friday.</p><table><thead><tr><th>Workstream</th><th>Next step</th></tr></thead><tbody><tr><td>Design</td><td>Final review</td></tr><tr><td>Engineering</td><td>Release checks</td></tr></tbody></table><ul><li>Add feedback today</li><li>Confirm owners tomorrow</li></ul>",
+    "warnings": []
+  },
+  {
+    "name": "Whole website example: threema",
+    "input": "## Team briefing\n\n**Meeting at 14:00.** The *agenda* is ready.\n\n- Review the plan\n- Confirm responsibilities\n\nUse `reference-42` when replying.",
+    "target": "threema",
+    "text": "*Team briefing*\n\n*Meeting at 14:00.* The _agenda_ is ready.\n\n- Review the plan\n- Confirm responsibilities\n\nUse reference-42 when replying.",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "Whole website example: viber",
+    "input": "## Setup reminder\n\n**Please update today.** Keep the *default settings*.\n\n- Open the app\n- Enter `START-42`\n- Confirm the setup",
+    "target": "viber",
+    "text": "*Setup reminder*\n\n*Please update today.* Keep the _default settings_.\n\n- Open the app\n- Enter ```START-42```\n- Confirm the setup",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "Whole website example: chat-home",
+    "input": "## Team update\n\nThe plan is **ready**. Please review the *next steps*.\n\n- Check the schedule\n- Confirm your availability\n\n| Task | Owner |\n| --- | --- |\n| Schedule | Alex |\n| Review | Sam |",
+    "target": "whatsapp",
+    "text": "*Team update*\n\nThe plan is *ready*. Please review the _next steps_.\n\n- Check the schedule\n- Confirm your availability\n\n- Task: Schedule · Owner: Alex\n- Task: Review · Owner: Sam",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT",
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "Linked image keeps both validated destinations",
+    "input": "[![Map](https://x.org/map)](https://x.org/page)",
+    "target": "whatsapp",
+    "text": "Map: https://x.org/map: https://x.org/page",
+    "html": null,
+    "warnings": [
+      "IMAGE_AS_LINK"
+    ]
+  },
+  {
+    "name": "Literal punctuation and style boundaries around web links",
+    "input": "**[Docs](https://x.org)** and _[More](https://x.org/a)_. See [Home](https://x.org).",
+    "target": "whatsapp",
+    "text": "*Docs: https://x.org* and _More: https://x.org/a_. See Home: https://x.org.",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "Heading with web destination",
+    "input": "### [Docs](https://x.org/start)",
+    "target": "whatsapp",
+    "text": "*Docs: https://x.org/start*",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "Quoted table record",
+    "input": "> | A | B |\n> |---|---|\n> | x | y |",
+    "target": "whatsapp",
+    "text": "> - A: x · B: y",
+    "html": null,
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
   }
 ]

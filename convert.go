@@ -166,7 +166,8 @@ func (r *renderer) link(label fragment, authored string) (fragment, error) {
 		label = literal(display)
 	}
 	if label.text != display {
-		if r.mobileChat() && !strings.HasPrefix(strings.ToLower(href), "mailto:") {
+		scheme, _, _ := strings.Cut(href, ":")
+		if r.mobileChat() && (strings.EqualFold(scheme, "http") || strings.EqualFold(scheme, "https")) {
 			label.text += ": " + display
 		} else {
 			label.text += " (" + display + ")"

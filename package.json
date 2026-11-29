@@ -33,7 +33,7 @@
   },
   "devDependencies": {
     "esbuild": "0.28.1",
-    "typescript": "5.9.3"
+    "typescript": "7.0.2"
   },
   "license": "MIT",
   "description": "Render Markdown for messaging apps, chat APIs and email with offline TypeScript conversion.",

@@ -1,0 +1,291 @@
+import json
+import unittest
+from pathlib import Path
+
+from mdto_messages import ConversionError, convert
+
+
+class Conformance(unittest.TestCase):
+    def test_shared(self):
+        fixtures = json.loads(
+            (Path(__file__).resolve().parents[3] / "spec/conformance.json").read_text()
+        )
+        for f in fixtures:
+            for target in ("plaintext", "html", "email"):
+                with self.subTest(f=f["name"], target=target):
+                    r = convert(f["input"], target)
+                    self.assertEqual(r.text, f["text"])
+                    self.assertEqual(
+                        r.html, None if target == "plaintext" else f["html"]
+                    )
+                    self.assertEqual(
+                        [d["code"] for d in r.diagnostics],
+                        f.get("textWarnings", f["warnings"])
+                        if target == "plaintext"
+                        else f["warnings"],
+                    )
+
+    def test_task_checkbox_requires_literal_marker(self):
+        for draft in (r"- \[x] prose", "- &#91;x] prose"):
+            with self.subTest(draft=draft):
+                self.assertEqual(convert(draft).text, "- [x] prose")
+        self.assertEqual(convert("- [x] **ready**").text, "- ☑ ready")
+
+    def test_limits(self):
+        for value, code in [("😀" * 16385, "LIMIT"), ("\ud800", "INVALID_INPUT")]:
+            with self.assertRaisesRegex(ConversionError, code):
+                convert(value)
+
+    def test_messages(self):
+        from mdto_messages import to_messages
+
+        fixtures = json.loads(
+            (Path(__file__).resolve().parents[3] / "spec/messages.json").read_text()
+        )
+        for f in fixtures:
+            with self.subTest(name=f["name"]):
+                actual = to_messages(f["input"], f["target"])
+                self.assertEqual(actual.messages, f["messages"])
+                self.assertEqual([d["code"] for d in actual.diagnostics], f["warnings"])
+
+    def test_profiles(self):
+        fixtures = json.loads(
+            (Path(__file__).resolve().parents[3] / "spec/profiles.json").read_text()
+        )
+        for f in fixtures:
+            with self.subTest(name=f["name"]):
+
+                def run(f=f):
+                    return convert(
+                        f["input"],
+                        f["target"],
+                        policy=f.get("policy", "readable"),
+                    )
+
+                if f.get("error"):
+                    with self.assertRaisesRegex(ConversionError, f["error"]):
+                        run()
+                else:
+                    r = run()
+                    self.assertEqual(
+                        (r.text, r.html, [d["code"] for d in r.diagnostics]),
+                        (f["text"], f["html"], f["warnings"]),
+                    )
+
+    def test_chunk_boundaries(self):
+        from mdto_messages.buffer import DraftBuffer
+
+        md = "👩🏽‍💻 **hello**"
+        raw = md.encode()
+        for i in range(len(raw) + 1):
+            b = DraftBuffer()
+            b.append(raw[:i])
+            b.append(raw[i:])
+            self.assertEqual(b.finish(), convert(md))
+
+    def test_telegram_split(self):
+        from mdto_messages import to_messages
+
+        text = "😀" * 3000
+        result = to_messages("**" + text + "**", "telegram")
+        self.assertEqual("".join(item["text"] for item in result.messages), text)
+        for item in result.messages:
+            self.assertEqual(
+                item["entities"],
+                [
+                    {
+                        "type": "bold",
+                        "offset": 0,
+                        "length": len(item["text"].encode("utf-16-le")) // 2,
+                    }
+                ],
+            )
+
+    def test_mixed_unicode_properties(self):
+        import random
+
+        from mdto_messages import parse_document, to_messages
+
+        rng = random.Random(117)
+        atoms = [
+            "**bold**",
+            "*i*",
+            "~~old~~",
+            "🖊️",
+            "é",
+            "`x`",
+            "[x](https://example.org)",
+            "a &amp; b",
+        ]
+        for _ in range(80):
+            draft = " ".join(rng.choices(atoms, k=8))
+            document = parse_document(draft)
+
+            def text(node):
+                return node.text or "".join(text(child) for child in node.children)
+
+            expected = text(document.root)
+            body = to_messages(draft, "telegram").messages[0]
+            self.assertEqual(body["text"], expected)
+            data = expected.encode("utf-16-le")
+            for entity in body["entities"]:
+                start = entity["offset"] * 2
+                end = start + entity["length"] * 2
+                self.assertTrue(0 <= start < end <= len(data))
+                self.assertTrue(data[start:end].decode("utf-16-le"))
+            slack = to_messages(draft, "slack").messages[0]
+            elements = slack["blocks"][0]["elements"][0]["elements"]
+            self.assertEqual("".join(e["text"] for e in elements), expected)
+
+    def test_document_normalization(self):
+        from mdto_messages import parse_document
+        from mdto_messages.buffer import DraftBuffer
+
+        self.assertEqual(
+            parse_document("a&#13;b").root.children[0].children[0].text, "a\nb"
+        )
+        buf = DraftBuffer()
+        buf.append("\ufeff# Title".encode())
+        self.assertEqual(buf.finish("html").html, "<h1>Title</h1>")
+        self.assertEqual(
+            [
+                d["code"]
+                for d in convert("[label](https://example.org/a\ufeffb)").diagnostics
+            ],
+            ["LINK_OMITTED"],
+        )
+
+    def test_strict_structure_and_entity_limit(self):
+        from mdto_messages import to_messages
+
+        for target in ("telegram", "discord"):
+            for md in ("> quote", "- first\n  - second"):
+                with self.assertRaisesRegex(ConversionError, "^LOSS:"):
+                    to_messages(md, target, policy="strict")
+        long = " ".join(["**b**"] * 100)
+        self.assertEqual(
+            len(to_messages(long, "telegram").messages[0]["entities"]), 100
+        )
+        with self.assertRaisesRegex(ConversionError, "^LIMIT:"):
+            to_messages(long + " **b**", "telegram")
+
+    def test_slack_native_blocks(self):
+        from mdto_messages import to_messages
+
+        draft = "4. **One**\n   - nested\n5. Two\n\n> quote\n\n```\ncode\n```"
+        result = to_messages(draft, "slack", policy="strict")
+        self.assertEqual(result.diagnostics, ())
+        blocks = result.messages[0]["blocks"][0]["elements"]
+        self.assertEqual(
+            [e["type"] for e in blocks],
+            ["rich_text_list"] * 3 + ["rich_text_quote", "rich_text_preformatted"],
+        )
+        self.assertEqual([e.get("offset") for e in blocks[:3]], [3, None, 4])
+        self.assertEqual(blocks[1]["indent"], 1)
+        self.assertTrue(blocks[0]["elements"][0]["elements"][0]["style"]["bold"])
+        self.assertEqual(blocks[-1]["elements"], [{"type": "text", "text": "code"}])
+        fallback = to_messages("> " + "x" * 3001, "slack")
+        self.assertEqual([d["code"] for d in fallback.diagnostics], ["FORMAT_AS_TEXT"])
+
+    def test_adjacent_raw_blocks_and_telegram_link_priority(self):
+        from mdto_messages import to_messages
+
+        raw = "<div>a</div>\n\n<div>b</div>"
+        self.assertEqual(to_messages(raw, "telegram").messages[0]["text"], raw)
+        result = to_messages("[`label`](https://example.org)", "telegram")
+        self.assertEqual([d["code"] for d in result.diagnostics], ["ENTITY_SIMPLIFIED"])
+        self.assertEqual(
+            result.messages[0]["entities"],
+            [
+                {
+                    "type": "text_link",
+                    "offset": 0,
+                    "length": 5,
+                    "url": "https://example.org",
+                }
+            ],
+        )
+
+    def test_shared_message_whitespace(self):
+        from mdto_messages import to_messages
+
+        for sep in ("\x85", "\ufeff"):
+            result = to_messages(" " + sep + " ", "telegram")
+            self.assertEqual(result.messages, [])
+            msg = to_messages("https://example.org/x" + sep + "a_b", "discord")
+            self.assertEqual(
+                msg.messages[0]["content"], "https://example.org/x" + sep + r"a\_b"
+            )
+
+    def test_footnote_backlinks_add_no_separator(self):
+        draft = "ref[^x] and again[^x].\n\n[^x]: first\n\n    - item"
+        for policy, sep in (("compact", "\n"), ("readable", "\n\n")):
+            result = convert(draft, "html", policy=policy)
+            self.assertEqual(
+                result.text, f"ref[1] and again[1].{sep}[1] first{sep}- item"
+            )
+            self.assertTrue(result.html.endswith("<ul><li>item</li></ul></div>"))
+
+    def test_api_body_limits(self):
+        from mdto_messages import to_messages
+
+        for s, target in [
+            ("😀" * 876, "threema"),
+            ("a" * 4097, "whatsapp"),
+            ("x" * 7001, "viber"),
+            ("a" * 32100, "google-chat"),
+            ("a" * 24100, "teams"),
+        ]:
+            with self.assertRaisesRegex(ConversionError, "LIMIT"):
+                to_messages(s, target)
+
+    def test_document_and_message_rendering_need_no_html_serialization(self):
+        from unittest.mock import patch
+
+        from mdto_messages import parse_document, to_messages
+
+        markdown = "Read [**news**](https://example.org?a=1&amp;b=2)."
+        with patch("mdto_messages.core.serialize_html", side_effect=AssertionError):
+            link = parse_document(markdown).root.children[0].children[1]
+            self.assertEqual(
+                (link.kind, link.url), ("a", "https://example.org?a=1&b=2")
+            )
+            self.assertEqual(link.children[0].kind, "strong")
+            self.assertEqual(
+                to_messages(markdown, "telegram").messages[0]["text"], "Read news."
+            )
+
+    def test_public_contract(self):
+        from typing import get_args
+
+        from mdto_messages import DIAGNOSTICS, DiagnosticCode, to_messages
+
+        self.assertEqual(set(get_args(DiagnosticCode)), set(DIAGNOSTICS))
+        self.assertEqual(convert("x" * 64000, max_input_length=64000).text, "x" * 64000)
+        with self.assertRaises(ConversionError) as raised:
+            convert("😀", max_input_length=1)
+        self.assertEqual(raised.exception.code, "LIMIT")
+        self.assertIn("maximum is 1", str(raised.exception))
+        for fn, args in [(convert, ("x", "WhatsApp")), (to_messages, ("x", "html"))]:
+            with self.assertRaises(ConversionError) as raised:
+                fn(*args)
+            self.assertIn("whatsapp", str(raised.exception))
+            self.assertIn(repr(args[1]), str(raised.exception))
+        for limit in [True, 0, -1, 131073]:
+            with self.assertRaises(ConversionError):
+                convert("x", max_input_length=limit)
+        self.assertNotIn("warnings", vars(convert("ready")))
+        self.assertFalse(hasattr(to_messages("ready", "slack"), "warnings"))
+        self.assertEqual(
+            convert("[Müller](https://müller.de)", "html").html,
+            '<p><a href="https://xn--mller-kva.de">Müller</a></p>',
+        )
+        self.assertIn("xn--fa-hia.de", convert("[Link](https://faß.de)").text)
+        for href in [
+            "https://me@müller.de/x",
+            "https://müller.de/%zz",
+            "https://müller。de",
+        ]:
+            self.assertEqual(
+                convert("[Link](" + href + ")").diagnostics[0]["code"], "LINK_OMITTED"
+            )

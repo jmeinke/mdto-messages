@@ -1,0 +1,12 @@
+{"name": "small", "engine": "library", "inputBytes": 19, "outputBytes": 37, "medianMs": 0.112, "peakBytes": 14828}
+{"name": "small", "engine": "markdown-it-html", "inputBytes": 19, "outputBytes": 38, "medianMs": 0.021, "peakBytes": 4261}
+{"name": "medium", "engine": "library", "inputBytes": 4640, "outputBytes": 6960, "medianMs": 3.696, "peakBytes": 599268}
+{"name": "medium", "engine": "markdown-it-html", "inputBytes": 4640, "outputBytes": 7040, "medianMs": 1.942, "peakBytes": 354769}
+{"name": "large", "engine": "library", "inputBytes": 26350, "outputBytes": 36550, "medianMs": 22.16, "peakBytes": 4180131}
+{"name": "large", "engine": "markdown-it-html", "inputBytes": 26350, "outputBytes": 37400, "medianMs": 9.658, "peakBytes": 2473267}
+{"name": "unicode", "engine": "library", "inputBytes": 8800, "outputBytes": 11200, "medianMs": 5.09, "peakBytes": 1070279}
+{"name": "unicode", "engine": "markdown-it-html", "inputBytes": 8800, "outputBytes": 11400, "medianMs": 2.332, "peakBytes": 652648}
+{"name": "nested", "engine": "library", "inputBytes": 1530, "outputBytes": 3009, "medianMs": 2.803, "peakBytes": 421908}
+{"name": "nested", "engine": "markdown-it-html", "inputBytes": 1530, "outputBytes": 3311, "medianMs": 1.302, "peakBytes": 281385}
+{"name": "wide-table", "engine": "library", "inputBytes": 2060, "outputBytes": 4460, "medianMs": 3.193, "peakBytes": 799251}
+{"name": "wide-table", "engine": "markdown-it-html", "inputBytes": 2060, "outputBytes": 4980, "medianMs": 1.3, "peakBytes": 513285}

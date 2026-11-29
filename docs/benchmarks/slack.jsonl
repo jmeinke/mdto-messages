@@ -1,0 +1,12 @@
+{"name":"small","engine":"mdto-messages/block-kit","inputBytes":19,"outputBytes":177,"medianMs":0.228}
+{"name":"small","engine":"slackify-markdown/mrkdwn","inputBytes":19,"outputBytes":22,"medianMs":0.355}
+{"name":"medium","engine":"mdto-messages/block-kit","inputBytes":4640,"outputBytes":15072,"medianMs":1.414}
+{"name":"medium","engine":"slackify-markdown/mrkdwn","inputBytes":4640,"outputBytes":4879,"medianMs":5.16}
+{"name":"large","engine":"mdto-messages/block-kit","inputBytes":26350,"outputBytes":91982,"medianMs":4.05}
+{"name":"large","engine":"slackify-markdown/mrkdwn","inputBytes":26350,"outputBytes":31449,"medianMs":22.315}
+{"name":"unicode","engine":"mdto-messages/block-kit","inputBytes":8800,"outputBytes":24227,"medianMs":1.205}
+{"name":"unicode","engine":"slackify-markdown/mrkdwn","inputBytes":8800,"outputBytes":9999,"medianMs":4.588}
+{"name":"nested","engine":"mdto-messages/block-kit","inputBytes":1530,"outputBytes":14238,"medianMs":0.744}
+{"name":"nested","engine":"slackify-markdown/mrkdwn","inputBytes":1530,"outputBytes":2189,"medianMs":2.967}
+{"name":"wide-table","engine":"mdto-messages/block-kit","inputBytes":2060,"outputBytes":1112,"medianMs":0.549}
+{"name":"wide-table","engine":"slackify-markdown/mrkdwn","inputBytes":2060,"outputBytes":2059,"medianMs":3.684}

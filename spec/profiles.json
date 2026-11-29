@@ -1,0 +1,164 @@
+[
+  {
+    "name": "plaintext basic profile",
+    "input": "**ready** and *next*, ~~old~~.",
+    "target": "plaintext",
+    "text": "ready and next, old.",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "signal basic profile",
+    "input": "**ready** and *next*, ~~old~~.",
+    "target": "signal",
+    "text": "ready and next, old.",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "whatsapp basic profile",
+    "input": "**ready** and *next*, ~~old~~.",
+    "target": "whatsapp",
+    "text": "*ready* and _next_, ~old~.",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "threema basic profile",
+    "input": "**ready** and *next*, ~~old~~.",
+    "target": "threema",
+    "text": "*ready* and _next_, ~old~.",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "viber basic profile",
+    "input": "**ready** and *next*, ~~old~~.",
+    "target": "viber",
+    "text": "*ready* and _next_, ~old~.",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "google-chat basic profile",
+    "input": "**ready** and *next*, ~~old~~.",
+    "target": "google-chat",
+    "text": "*ready* and _next_, ~old~.",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "discord basic profile",
+    "input": "**ready** and *next*, ~~old~~.",
+    "target": "discord",
+    "text": "**ready** and _next_, ~~old~~.",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "telegram basic profile",
+    "input": "**ready** and *next*, ~~old~~.",
+    "target": "telegram",
+    "text": "**ready** and __next__, ~~old~~.",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "html basic profile",
+    "input": "**ready** and *next*, ~~old~~.",
+    "target": "html",
+    "text": "ready and next, old.",
+    "html": "<p><strong>ready</strong> and <em>next</em>, <del>old</del>.</p>",
+    "warnings": []
+  },
+  {
+    "name": "email basic profile",
+    "input": "**ready** and *next*, ~~old~~.",
+    "target": "email",
+    "text": "ready and next, old.",
+    "html": "<p><strong>ready</strong> and <em>next</em>, <del>old</del>.</p>",
+    "warnings": []
+  },
+  {
+    "name": "slack basic profile",
+    "input": "**ready** and *next*, ~~old~~.",
+    "target": "slack",
+    "text": "ready and next, old.",
+    "html": "<p><strong>ready</strong> and <em>next</em>, <del>old</del>.</p>",
+    "warnings": []
+  },
+  {
+    "name": "teams basic profile",
+    "input": "**ready** and *next*, ~~old~~.",
+    "target": "teams",
+    "text": "ready and next, old.",
+    "html": "<p><strong>ready</strong> and <em>next</em>, <del>old</del>.</p>",
+    "warnings": []
+  },
+  {
+    "name": "plaintext / compact",
+    "input": "First\n\nSecond",
+    "target": "plaintext",
+    "policy": "compact",
+    "text": "First\nSecond",
+    "html": null,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "name": "html / readable",
+    "input": "First\n\nSecond",
+    "target": "html",
+    "policy": "readable",
+    "text": "First\n\nSecond",
+    "html": "<p>First</p><p>Second</p>",
+    "warnings": [],
+    "error": null
+  },
+  {
+    "name": "unknown / readable",
+    "input": "First\n\nSecond",
+    "target": "unknown",
+    "policy": "readable",
+    "text": null,
+    "html": null,
+    "warnings": [],
+    "error": "UNKNOWN_TARGET"
+  },
+  {
+    "name": "strict detects style loss",
+    "input": "**start**",
+    "target": "plaintext",
+    "policy": "strict",
+    "error": "LOSS"
+  },
+  {
+    "name": "strict detects literal marker ambiguity",
+    "input": "\\*literal\\*",
+    "target": "whatsapp",
+    "policy": "strict",
+    "error": "LOSS"
+  },
+  {
+    "name": "plain code markers",
+    "input": "Use `item`",
+    "target": "google-chat",
+    "text": "Use `item`",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "slack row cards",
+    "input": "| A | B |\n|---|---|\n| x | y |",
+    "target": "slack",
+    "text": "A: x\nB: y",
+    "html": "<p>A: x<br>B: y</p>",
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  }
+]

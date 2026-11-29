@@ -1,0 +1,12 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/jmeinke/mdto-messages
+cpu: Apple M5 Max
+BenchmarkConvert/small-18         	       3	     17667 ns/op	   1.08 MB/s	   38114 B/op	     254 allocs/op
+BenchmarkConvert/medium-18        	       3	    358764 ns/op	  12.93 MB/s	  471578 B/op	    6649 allocs/op
+BenchmarkConvert/large-18         	       3	   1866250 ns/op	  14.12 MB/s	 2735674 B/op	   41920 allocs/op
+BenchmarkConvert/unicode-18       	       3	    459930 ns/op	  19.13 MB/s	  711784 B/op	   10253 allocs/op
+BenchmarkConvert/nested-18        	       3	    169125 ns/op	   9.05 MB/s	  258549 B/op	    3882 allocs/op
+BenchmarkConvert/wide-table-18    	       3	    202222 ns/op	  10.19 MB/s	  389098 B/op	    6718 allocs/op
+PASS
+ok  	github.com/jmeinke/mdto-messages	0.297s

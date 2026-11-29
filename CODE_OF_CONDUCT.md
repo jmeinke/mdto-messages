@@ -1,0 +1,3 @@
+# Community conduct
+
+Treat contributors with respect. Discuss the specific change, evidence or behavior at issue. Harassment, threats, discriminatory remarks and publication of another person’s private information are grounds for moderation. Maintainers may edit or remove abusive content and limit participation. For abusive content on GitHub, use the **Report content** menu on the comment or discussion to submit a private report. You can also use the contact form in [GitHub’s reporting guide](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam) and include a link to the relevant content.

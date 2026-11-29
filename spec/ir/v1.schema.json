@@ -1,0 +1,10 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "title":"Universal Markdown semantic document v1",
+  "type":"object","required":["version","root","warnings"],
+  "properties":{"version":{"const":1},"root":{"allOf":[{"$ref":"#/$defs/node"},{"properties":{"kind":{"const":"document"}}}]},"warnings":{"type":"array","items":{"type":"string"}}},
+  "$defs":{"node":{"type":"object","required":["kind","children"],"additionalProperties":false,
+    "properties":{"kind":{"enum":["document","text","p","div","h1","h2","h3","h4","h5","h6","strong","em","del","pre","code","blockquote","a","ol","ul","li","table","thead","tbody","tr","th","td","hr","br"]},"children":{"type":"array","items":{"$ref":"#/$defs/node"}},"text":{"type":"string"},"url":{"type":"string"},"start":{"type":"integer","minimum":0}},
+    "allOf":[{"if":{"properties":{"kind":{"const":"text"}}},"then":{"required":["text"],"properties":{"children":{"maxItems":0}}}},{"if":{"properties":{"kind":{"const":"a"}}},"then":{"required":["url"]}},{"if":{"properties":{"kind":{"const":"ol"}}},"then":{"required":["start"]}}]
+  }}
+}

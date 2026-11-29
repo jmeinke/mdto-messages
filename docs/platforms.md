@@ -1,0 +1,31 @@
+# Draft and API support by platform
+
+The common fixtures check exact output and diagnostic codes. The message-body corpus checks payload structure locally. A receiving application's version, editor settings and fonts can affect rendering.
+
+| Destination | Behavior and scope | Evidence |
+|---|---|---|
+| WhatsApp | Single-star bold, underscore italics, tilde strike, code and quote markers. Headings become emphasis. | [Formatting](https://faq.whatsapp.com/539178204879377) |
+| Telegram composer | Double-star bold, double-underscore italics, doubled tildes. Text prepared for manual paste. Individual mobile composers may leave markers visible. | [Related tool](https://mdtochat.com/telegram) |
+| Telegram Bot API | sendMessage content with entities. UTF-16 offsets, no parse_mode. Nested code suppresses overlapping styling with a warning. Conservative 4096 UTF-16 units per body. | [MessageEntity](https://core.telegram.org/bots/api#messageentity), [sendMessage](https://core.telegram.org/bots/api#sendmessage) |
+| Slack | Paste uses rich HTML. API uses rich text sections and native lists, quotes and preformatted blocks for supported shapes. Each batch body contains one block. A local conservative 3000-unit chunk budget also bounds segment processing. | [Rich text blocks](https://docs.slack.dev/reference/block-kit/blocks/rich-text-block/), [Composer](https://slack.com/help/articles/202288908-Format-your-messages) |
+| Microsoft Teams | Paste produces HTML and a text fallback. Test table rendering in the target Teams client. | [Composer formatting](https://support.microsoft.com/en-us/office/use-markdown-formatting-in-microsoft-teams-4d10c2cf-bfcd-45e1-a013-ddb9e60f9cee) |
+| Google Chat | Human-paste markers and text rows. The API body explicitly sets MARKUP_SYNTAX_CHAT. Angle-bracket control syntax is made visible as text. | [Format messages](https://developers.google.com/workspace/chat/format-messages), [Google Chat REST discovery schema](https://chat.googleapis.com/$discovery/rest?version=v1) |
+| Signal | Plain text. Users can select text and apply formatting in Signal. | [Text formatting](https://support.signal.org/hc/en-us/articles/6325622209178-Text-Formatting) |
+| Threema | Star, underscore and tilde emphasis. Code becomes readable text. | [Markup](https://threema.com/en/faq/markup) |
+| Viber | Emphasis and monospace markers. Tables become labeled rows. | [Viber chat help](https://help.viber.com/hc/en-us/articles/9423180947869-Chat-knowledge-base) |
+| Discord | Composer adapts inline styles. API uses escaped text and an empty allowed_mentions.parse list. The 1000-unit source chunk permits up to 2000 units after escaping. | [Formatting](https://support.discord.com/hc/en-us/articles/210298617), [Create Message](https://docs.discord.com/developers/resources/message#create-message) |
+| Email / generic HTML | Emit escaped semantic fragments. External images become links. Receiving editors choose the accepted tags. | Local fixtures and browser example |
+
+Unrepresented features include native spoiler controls, interactive checkboxes, BBCode, attachments, provider-specific delivery metadata and live draft updates. Simple GFM task items use readable check marks. Tables with no body rows keep their headings. Client-level certification needs real receiving apps. No credentials or external message delivery are part of the library or its tests.
+
+## Additional API content profiles
+
+| Target | Output and limit |
+|---|---|
+| WhatsApp Cloud | messaging_product, type and text.body, with link previews disabled. Conservative 4096 UTF-16 units. [Meta text messages](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages) |
+| Threema Basic Gateway | Form field text, at most 3500 UTF-8 bytes. The caller supplies the account mode, identity, recipient, credentials and form encoding. [Gateway API](https://gateway.threema.ch/en/developer/api) |
+| Viber Bot | type and text, conservative 7000 UTF-16 units. The caller supplies sender and receiver. [REST Bot API](https://developers.viber.com/docs/api/rest-bot-api/) |
+| Microsoft Teams / Graph | body.contentType=html and generated body.content. A local 24000-byte JSON budget leaves headroom for caller metadata. [Graph itemBody](https://learn.microsoft.com/en-us/graph/api/resources/itembody?view=graph-rest-1.0) |
+| Google Chat | text and markupSyntax with MARKUP_SYNTAX_CHAT. Up to 32000 UTF-8 bytes for the encoded content body. Callers adding other fields must check the final envelope. [Message creation](https://developers.google.com/workspace/chat/create-messages) |
+
+These five profiles reject an oversized body with LIMIT to preserve complete formatting boundaries. Automatic splitting is implemented for the other three API profiles. Signal exposes human-paste text in this library.

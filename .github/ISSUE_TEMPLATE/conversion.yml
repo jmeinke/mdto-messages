@@ -1,0 +1,23 @@
+name: Conversion bug
+description: Report an unexpected draft or message body
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: Binding, version and destination
+      placeholder: "Go, commit or version, Telegram API"
+    validations:
+      required: true
+  - type: textarea
+    id: markdown
+    attributes:
+      label: Minimal synthetic Markdown input
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Actual and expected output
+    validations:
+      required: true

@@ -1,0 +1,12 @@
+{"name":"small","engine":"library","inputBytes":19,"outputBytes":37,"medianMs":0.024}
+{"name":"small","engine":"marked-html","inputBytes":19,"outputBytes":38,"medianMs":0.007}
+{"name":"medium","engine":"library","inputBytes":4640,"outputBytes":6960,"medianMs":0.971}
+{"name":"medium","engine":"marked-html","inputBytes":4640,"outputBytes":7040,"medianMs":0.561}
+{"name":"large","engine":"library","inputBytes":26350,"outputBytes":36550,"medianMs":2.989}
+{"name":"large","engine":"marked-html","inputBytes":26350,"outputBytes":37400,"medianMs":1.519}
+{"name":"unicode","engine":"library","inputBytes":8800,"outputBytes":11200,"medianMs":0.649}
+{"name":"unicode","engine":"marked-html","inputBytes":8800,"outputBytes":11400,"medianMs":0.321}
+{"name":"nested","engine":"library","inputBytes":1530,"outputBytes":3009,"medianMs":0.678}
+{"name":"nested","engine":"marked-html","inputBytes":1530,"outputBytes":3251,"medianMs":0.318}
+{"name":"wide-table","engine":"library","inputBytes":2060,"outputBytes":4460,"medianMs":0.356}
+{"name":"wide-table","engine":"marked-html","inputBytes":2060,"outputBytes":4940,"medianMs":0.189}

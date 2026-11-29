@@ -1,0 +1,8 @@
+[
+ {"name":"small","block":"**Hello**, world.\n\n","repeat":1},
+ {"name":"medium","block":"Review the [plan](https://example.org) and **schedule**.\n\n","repeat":80},
+ {"name":"large","block":"A *brief* update with a task.\n\n","repeat":850},
+ {"name":"unicode","block":"👩🏽‍💻 *résumé* é and 東京.\n\n","repeat":200},
+ {"name":"nested","block":"- Parent\n  - Child with **text**\n    - Grandchild\n\n","repeat":30},
+ {"name":"wide-table","block":"| A | B | C | D | E | F | G | H |\n|---|---|---|---|---|---|---|---|\n| 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |\n\n","repeat":20}
+]

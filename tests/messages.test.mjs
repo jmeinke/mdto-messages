@@ -51,6 +51,11 @@ for (const f of profiles)
       f.warnings,
     );
   });
+test("mobile table bodies count supplementary characters and layout at the limit", () => {
+  const start = "| A | B |\n|---|---|\n| " + "😀".repeat(2042);
+  assert.equal(toMessages(start + " | |", "whatsapp").messages.length, 1);
+  assert.throws(() => toMessages(start + "x | |", "whatsapp"), { code: "LIMIT" });
+});
 test("single-body adapters enforce byte and Unicode-unit limits", () => {
   assert.throws(() => toMessages("😀".repeat(876), "threema"), {
     code: "LIMIT",

@@ -354,6 +354,14 @@ class Conformance(unittest.TestCase):
             )
             self.assertTrue(result.html.endswith("<ul><li>item</li></ul></div>"))
 
+    def test_mobile_table_body_limit(self):
+        from mdto_messages import to_messages
+
+        start = "| A | B |\n|---|---|\n| " + "😀" * 2042
+        self.assertEqual(len(to_messages(start + " | |", "whatsapp").messages), 1)
+        with self.assertRaisesRegex(ConversionError, "LIMIT"):
+            to_messages(start + "x | |", "whatsapp")
+
     def test_api_body_limits(self):
         from mdto_messages import to_messages
 

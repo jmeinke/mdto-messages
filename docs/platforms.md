@@ -18,6 +18,19 @@ The common fixtures check exact output and diagnostic codes. The message-body co
 
 Unrepresented features include native spoiler controls, interactive checkboxes, BBCode, attachments, provider-specific delivery metadata and live draft updates. Simple GFM task items use readable check marks. Tables with no body rows keep their headings. Client-level certification needs real receiving apps. No credentials or external message delivery are part of the library or its tests.
 
+## Rendering a whole draft
+
+Pass the complete Markdown document to `convert`. WhatsApp and Google Chat use bold headings at every level and retain both labels and values in mobile tables. For example:
+
+```text
+- Stop: Station · Time: 10:00
+- Stop: Cafe · Time: 12:30
+```
+
+Each source row becomes one bullet, including for numeric data. Long rows can wrap on the device. A missing header uses its column number, an empty value displays as `—`, and a header-only table retains its headings. Named web links use `Label: URL` after destination validation. Email links keep the `Label (mailto:address)` form. The converter inserts a space when more text or a formatting marker immediately follows the rendered web address. For example, `[Details](https://example.org/start).` becomes `Details: https://example.org/start .` Existing whitespace and line endings already delimit the URL. A link at the end of the draft needs no trailing space. WhatsApp Cloud and Google Chat API messages use this same visible text within their existing message envelopes and size limits.
+
+Email drafts return semantic HTML and a readable text alternative with labeled rows. Plaintext uses those labels and paragraph breaks without chat markers. Applications select clipboard formats and handle conversion-limit errors. For Slack and Teams, test rich paste in the target editor separately from API delivery. The offline fixtures verify generated content; clipboard fidelity in individual client versions requires a paste test.
+
 ## Additional API content profiles
 
 | Target | Output and limit |

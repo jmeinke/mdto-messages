@@ -723,5 +723,65 @@
       }
     ],
     "warnings": []
+  },
+  {
+    "name": "whatsapp body uses draft table and link layout",
+    "target": "whatsapp",
+    "input": "| Plan | Price | Owner |\n| --- | --- | --- |\n| Pro | 12 | Sam |\n| Free | 0 | |\n\n[Docs](https://example.org/a)",
+    "messages": [
+      {
+        "messaging_product": "whatsapp",
+        "type": "text",
+        "text": {
+          "body": "- Plan: Pro · Price: 12 · Owner: Sam\n- Plan: Free · Price: 0 · Owner: —\n\nDocs: https://example.org/a",
+          "preview_url": false
+        }
+      }
+    ],
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "google-chat body uses draft table and link layout",
+    "target": "google-chat",
+    "input": "| Plan | Price | Owner |\n| --- | --- | --- |\n| Pro | 12 | Sam |\n| Free | 0 | |\n\n[Docs](https://example.org/a)",
+    "messages": [
+      {
+        "text": "- Plan: Pro · Price: 12 · Owner: Sam\n- Plan: Free · Price: 0 · Owner: —\n\nDocs: https://example.org/a",
+        "markupSyntax": "MARKUP_SYNTAX_CHAT"
+      }
+    ],
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "whatsapp separates link destinations before punctuation and styling",
+    "target": "whatsapp",
+    "input": "See [Details](https://example.org/start).\n\n**[More](https://example.org/next)**",
+    "messages": [
+      {
+        "messaging_product": "whatsapp",
+        "type": "text",
+        "text": {
+          "body": "See Details: https://example.org/start .\n\n*More: https://example.org/next *",
+          "preview_url": false
+        }
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "google-chat separates link destinations before punctuation and styling",
+    "target": "google-chat",
+    "input": "See [Details](https://example.org/start).\n\n**[More](https://example.org/next)**",
+    "messages": [
+      {
+        "text": "See Details: https://example.org/start .\n\n*More: https://example.org/next *",
+        "markupSyntax": "MARKUP_SYNTAX_CHAT"
+      }
+    ],
+    "warnings": []
   }
 ]

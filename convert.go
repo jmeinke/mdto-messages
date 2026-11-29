@@ -149,21 +149,34 @@ func displayDestination(authored, ascii string) string {
 	return scheme + "://" + display + rest[len(host):]
 }
 
+func (r *renderer) mobileChat() bool {
+	return r.target == WhatsApp || r.target == GoogleChat
+}
+
 func (r *renderer) link(label fragment, authored string) (fragment, error) {
 	href := normalizeDestination(authored)
 	if !allowedDestination(href) {
 		return label, r.warn("LINK_OMITTED")
 	}
 	if containsLink(label.nodes) {
+		endsInWebLink := label.endsInWebLink
 		label = literal(label.text)
+		label.endsInWebLink = endsInWebLink
 	}
 	display := displayDestination(authored, href)
 	if label.text == "" || label.text == authored && display != authored {
 		label = literal(display)
 	}
+	scheme, _, _ := strings.Cut(href, ":")
+	web := r.mobileChat() && (strings.EqualFold(scheme, "http") || strings.EqualFold(scheme, "https"))
 	if label.text != display {
-		label.text += " (" + display + ")"
+		if web {
+			label.text += linkBoundary(label.endsInWebLink, ":") + ": " + display
+		} else {
+			label.text += " (" + display + ")"
+		}
 	}
+	label.endsInWebLink = web
 	return element(&documentNode{Kind: "a", URL: href}, label), nil
 }
 func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
@@ -211,9 +224,13 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 			if i > 0 {
 				label := "Column " + strconv.Itoa(j+1)
 				if j < len(labels) && labels[j] != "" {
-					label = labels[j]
+					label = labels[j] + linkBoundary(head[j].endsInWebLink, ":")
 				}
-				lines = append(lines, label+": "+c.text)
+				value := c.text
+				if r.mobileChat() && value == "" {
+					value = "—"
+				}
+				lines = append(lines, label+": "+value)
 			}
 		}
 		tr := wrap("tr", join(cells, ""))
@@ -221,10 +238,18 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 			header = append(header, tr)
 		} else {
 			body = append(body, tr)
-			cards = append(cards, strings.Join(lines, "\n"))
+			if r.mobileChat() {
+				cards = append(cards, "- "+strings.Join(lines, " · "))
+			} else {
+				cards = append(cards, strings.Join(lines, "\n"))
+			}
 		}
 	}
-	s := strings.Join(cards, "\n\n")
+	separator := "\n\n"
+	if r.mobileChat() {
+		separator = "\n"
+	}
+	s := strings.Join(cards, separator)
 	if len(cards) == 0 {
 		s = strings.Join(labels, " | ")
 	}
@@ -432,8 +457,9 @@ func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
 func (r *renderer) styled(tag, delimiter string, p fragment, loss bool) (fragment, error) {
 	p = wrap(tag, p)
-	if r.marker != "" {
-		p.text = delimiter + p.text + delimiter
+	if r.marker != "" && delimiter != "" {
+		p.text = delimiter + p.text + linkBoundary(p.endsInWebLink, delimiter) + delimiter
+		p.endsInWebLink = false
 	}
 	if loss {
 		return p, r.warn("FORMAT_AS_TEXT")

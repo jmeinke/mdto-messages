@@ -211,6 +211,17 @@ func TestTelegramSplit(t *testing.T) {
 		t.Fatal("text changed")
 	}
 }
+func TestMobileTableBodyLimit(t *testing.T) {
+	// The labels, bullet, separator and empty-cell marker take 12 UTF-16 units.
+	start := "| A | B |\n|---|---|\n| " + strings.Repeat("😀", 2042)
+	if _, err := ToMessages(start+" | |", WhatsApp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ToMessages(start+"x | |", WhatsApp); !errors.Is(err, ErrLimit) {
+		t.Fatalf("expected limit, got %v", err)
+	}
+}
+
 func TestAPIBodyLimits(t *testing.T) {
 	for _, c := range []struct {
 		s, target string

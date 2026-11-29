@@ -47,6 +47,10 @@ inputs += [
     "a" * 2997 + "\n\n**" + "😀" * 1550 + "**",
     "lead\n\n3. " + "a" * 1200 + "\n4. " + "b" * 1200 + "\n5. " + "c" * 1200 + "\n\ntail",
 ]
+inputs += [
+    "| Plan | Price | Owner |\n|---|---|---|\n| Pro | 12 | Sam |\n| Free | 0 | |",
+    "Read [More](https://example.org/a%2Fb?x=1&amp;y=2) or <https://example.org/a_b>.",
+]
 data=json.dumps(inputs)
 def run(cmd,cwd):
     return json.loads(subprocess.run(cmd,input=data,text=True,capture_output=True,check=True,cwd=cwd).stdout)

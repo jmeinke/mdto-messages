@@ -2,11 +2,13 @@
 
 This project follows Semantic Versioning. During 0.x, a minor version may change the public contract. Patch versions preserve public signatures. Where a supported interface is replaced, the release notes will name its replacement and the first version containing it.
 
-## Unreleased (planned 0.2.0)
+## [0.2.0](https://github.com/jmeinke/mdto-messages/releases/tag/v0.2.0) - 2026-11-29
 
 ### Changed
 
 - Slack message bodies gain required `text` and `mrkdwn: false` fields. Each part gets its own notification and screen-reader fallback. Use keyed Go struct literals and update mocks that construct Slack bodies. To supply your own summary, set `text` **after** spreading the generated body.
+
+- Slack fills the remaining space after short blocks before splitting a long paragraph, reducing the number of notifications.
 
 ### Removed
 

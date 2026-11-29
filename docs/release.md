@@ -6,24 +6,20 @@ For a registry release, synchronize the npm and Python version fields with the r
 
 The registry publishing workflow is manually dispatched for one registry and a matching immutable release tag. Review the artifacts and select the intended registry and version explicitly. The conversion library never receives credentials or communicates with messaging services.
 
-## Release candidate
+## Stable release
 
-Use a tag such as `v0.1.0-rc.1` with npm version `0.1.0-rc.1` and Python version `0.1.0rc1`. Select the tag and one registry in the manual workflow. npm RC packages receive the `next` dist-tag. During the npm release build the registry-specific README replaces the checkout instructions in the archive.
+1. Update the version fields, lockfiles and install examples. Date the changelog and link its version heading to the upcoming GitHub Release. From fresh consumer projects, test the local npm tarball, Python wheel and Go module checkout.
+2. Wait for the release PR checks and squash-merge with the maintainer's GitHub noreply address. Check the merge author and verify that the tree on `main` matches the tested head.
+3. Create the root version tag on the verified merge commit and push it. Go consumers can now install that tag. Create a draft GitHub Release for the tag using the dated changelog section.
+4. Dispatch `publish.yml` at the tag for npm and for PyPI. Approve the corresponding GitHub environments. The npm dispatch first attaches the two CycloneDX inventories to the draft. If a post-publication check fails, check whether the registry already serves the version before retrying.
+5. Install the exact published version in fresh npm, Python and Go projects and convert a sample message. Check npm provenance, PyPI file attestations and both GitHub Release assets. Publish the GitHub Release. Refresh any version-specific website guides.
 
-Both GitHub environments require approval from `jmeinke` and accept deployment tags matching `v*`. Register the repository `jmeinke/mdto-messages`, workflow filename `publish.yml` and the matching environment (`npm` or `pypi`) in the respective registry account. PyPI accepts a pending publisher for a new project. A GitHub environment alone does not grant a registry publishing identity.
+## Release candidates
 
-In the commit for a stable tag, replace the unreleased changelog heading with a linked version and its actual release date, for example `## [0.2.0](https://github.com/jmeinke/mdto-messages/releases/tag/v0.2.0) - YYYY-MM-DD`. Before a stable tag, verify that the package names, registry READMEs and version badges resolve for the intended release, update the source README with the published versions, and install all three packages from fresh consumer projects.
+Use a tag such as `v0.2.0-rc.1` with npm version `0.2.0-rc.1` and Python version `0.2.0rc1`. Follow the same draft and dispatch sequence. npm release candidates receive the `next` dist-tag.
 
-## Maintainer checks
+## Maintainer settings
 
-Before merging the release PR, verify the author email in GitHub's squash-merge form. For a CLI merge, explicitly supply `--author-email 941555+jmeinke@users.noreply.github.com`. Local Git identity applies to local commits. After merge, inspect the author/committer and compare the merged tree with the tested head before tagging. Keep published tags immutable.
+The npm and PyPI trusted publishers use owner `jmeinke`, repository `mdto-messages`, workflow `publish.yml` and the matching GitHub environment. The first npm upload used staged publishing. Subsequent npm releases use direct trusted publication. After publication the npm job checks for registry provenance. To verify signatures independently, install the public package in a fresh npm project and run `npm audit signatures`.
 
-The first npm upload used staged publishing. For subsequent releases, configure npm's GitHub Actions trusted publisher with owner `jmeinke`, repository `mdto-messages`, workflow `publish.yml` and environment `npm`. Verify that the workflow has permission for direct publication. Select the tagged commit when starting the workflow. After publication, verify npm's provenance link, PyPI's file attestations and a fresh Go install with default checksum verification. A signature alone does not identify the build workflow.
-
-Create a draft GitHub Release for the exact tag using the dated changelog section before dispatching the npm workflow. The npm dispatch generates and validates both CycloneDX inventories and attaches them to the draft before publishing to npm. A retry replaces the two draft assets. Publish the GitHub Release once both registry packages are verified.
-
-Verify the three public installation examples before announcing the release.
-
-Refresh the version-specific Slack notes in the guides and sync the website snapshot after publication.
-
-After publication the npm job checks whether the registry lists provenance for the exact version. For independent cryptographic verification, install the public package in a fresh npm project and run `npm audit signatures`. A failed post-publication check requires investigation; the registry may already serve that version.
+For a CLI squash merge, supply `--author-email 941555+jmeinke@users.noreply.github.com`. Local Git identity applies only to local commits.

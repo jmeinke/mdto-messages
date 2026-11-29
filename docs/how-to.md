@@ -21,7 +21,7 @@ for (const body of batch.messages) {
 }
 ```
 
-The [complete Node example](../examples/slack/send.ts) uses Slack’s WebClient. Its [offline transport check](../examples/slack/check.mjs) verifies the serialized request bodies. On the development branch each part includes a notification and screen-reader fallback. To override it, put `text: summary` after `...body`. Escape literal ampersands and angle brackets in your own summary for Slack. With the published 0.1.0, supply that field yourself. The SDK client, channel selection and retry handling belong to the caller.
+The [complete Node example](../examples/slack/send.ts) uses Slack’s WebClient. Its [offline transport check](../examples/slack/check.mjs) verifies the serialized request bodies. Since 0.2.0, each part includes a notification and screen-reader fallback. To override it, put `text: summary` after `...body`. Escape literal ampersands and angle brackets in your own summary for Slack. With 0.1.0, supply that field yourself. The SDK client, channel selection and retry handling belong to the caller.
 
 ## Create a multipart email
 

@@ -43,4 +43,4 @@ func main() {
 }
 ```
 
-Supply a channel when calling chat.postMessage. For 0.1.0, provide a text summary for screen readers and notifications. Send split bodies in order. [Platform reference](https://docs.slack.dev/reference/methods/chat.postMessage/) · [API and limits](api.md)
+Supply a channel when calling chat.postMessage. Since 0.2.0 each part includes its own text summary for screen readers and notifications. Send split bodies in order. [Platform reference](https://docs.slack.dev/reference/methods/chat.postMessage/) · [API and limits](api.md)

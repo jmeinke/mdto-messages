@@ -26,7 +26,7 @@ Choose the package for your application. Each implementation runs locally.
 From a module using Go 1.26 or newer, run:
 
 ```sh
-go get github.com/jmeinke/mdto-messages@v0.1.0
+go get github.com/jmeinke/mdto-messages@v0.2.0
 ```
 
 ```go
@@ -44,7 +44,7 @@ fmt.Println(draft.Text) // *Ship* today
 Install into a Python 3.10+ environment:
 
 ```sh
-python -m pip install mdto-messages==0.1.0
+python -m pip install mdto-messages==0.2.0
 ```
 
 ```python
@@ -59,7 +59,7 @@ body = to_messages("**Ship** today", "telegram").messages[0]
 Use Node.js 20.19 or newer.
 
 ```sh
-npm install mdto-messages@0.1.0
+npm install mdto-messages@0.2.0
 ```
 
 ```js

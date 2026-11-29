@@ -2,7 +2,7 @@
 
 This project follows Semantic Versioning. During 0.x, a minor version may change the public contract. Patch versions preserve public signatures. Where a supported interface is replaced, the release notes will name its replacement and the first version containing it.
 
-## Unreleased (planned 0.3.0)
+## [0.3.0](https://github.com/jmeinke/mdto-messages/releases/tag/v0.3.0) - 2026-11-29
 
 - WhatsApp and Google Chat render each table row as one bullet, for example `- Plan: Pro · Price: 12`. Every field retains its header. Empty values display as an em dash.
 - In those two targets, named HTTP(S) links and linked image descriptions render as `Label: URL`. A space separates the rendered URL from immediately following text or a closing formatting marker. The existing link validation and international hostname rules apply.

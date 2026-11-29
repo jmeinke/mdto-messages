@@ -42,6 +42,7 @@ inputs.append("." * 900 + " https://" + ".".join(["é"] * 23) + "/" + "x" * 150 
 # Slack fills the current body before splitting long sections or groups of list items.
 inputs += [
     "- a\n\n" + "x" * 6200 + "\n\ntail",
+    "- a\n\n```\n" + "x" * 1497 + "\n" + "y" * 2000 + "\n```",
     "a" * 2997 + "\n\n**" + "😀" * 1550 + "**",
     "lead\n\n3. " + "a" * 1200 + "\n4. " + "b" * 1200 + "\n5. " + "c" * 1200 + "\n\ntail",
 ]

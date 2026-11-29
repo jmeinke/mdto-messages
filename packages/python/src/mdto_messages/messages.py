@@ -116,9 +116,9 @@ def _chunks(text, limit, first_limit=None):
         size = 0
         preferred = None
         while end < len(text) and size + _units(text[end]) <= budget:
-            size += _units(text[end])
-            if text[end] == "\n" and size > budget // 2:
+            if text[end] == "\n" and 2 * size >= budget:
                 preferred = end + 1
+            size += _units(text[end])
             end += 1
         if end < len(text) and preferred is not None:
             end = preferred

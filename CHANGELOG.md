@@ -2,7 +2,7 @@
 
 This project follows Semantic Versioning. During 0.x, a minor version may change the public contract. Patch versions preserve public signatures. Where a supported interface is replaced, the release notes will name its replacement and the first version containing it.
 
-## Unreleased
+## 0.1.0
 
 ### Added
 

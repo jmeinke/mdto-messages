@@ -52,10 +52,12 @@ jobs:
       - run: npm run build:example
       - run: npm audit --audit-level=high
       - run: |
+          set -o pipefail
           go mod download
           go mod verify
           go vet ./...
-          go test -race ./...
+          go test -race -coverprofile="$RUNNER_TEMP/go-coverage.out" ./...
+          go tool cover -func="$RUNNER_TEMP/go-coverage.out" | tail -n 1 | tee -a "$GITHUB_STEP_SUMMARY"
           go test -fuzz=FuzzConvert -fuzztime=5s -parallel=2
           go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
           test -z "$(git ls-files -z '*.go' | xargs -0 gofmt -l)"
@@ -83,7 +85,7 @@ jobs:
           echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tar.gz' | sha256sum --check
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
           /tmp/gitleaks git --redact --no-banner --log-opts="--all" .
-          python3 scripts/build-source.py /tmp/mdto-source.zip
+          git archive --format=zip --prefix=mdto-messages/ --output=/tmp/mdto-source.zip HEAD
           mkdir /tmp/mdto-source
           unzip -q /tmp/mdto-source.zip -d /tmp/mdto-source
           /tmp/gitleaks dir --redact --no-banner /tmp/mdto-source

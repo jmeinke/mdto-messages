@@ -69,6 +69,9 @@ func (DiscordBody) messageBody() {}
 
 // SlackBody contains Slack Block Kit message content.
 type SlackBody struct {
+	Text string `json:"text"`
+	// Mrkdwn controls markup interpretation of the top-level fallback text.
+	Mrkdwn bool         `json:"mrkdwn"`
 	Blocks []SlackBlock `json:"blocks"`
 }
 

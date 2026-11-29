@@ -377,3 +377,16 @@ test("Discord keeps invalid Unicode URL prefixes within the escaped body budget"
   assert.equal(messages.length, 2);
   assert.ok(messages.every(({ content }) => content.length <= 2000));
 });
+
+test("Slack bounds escaped fallbacks without clipping an entity or surrogate", () => {
+  const prefix = "&".repeat(779) + "abcd";
+  for (const last of ["<", "😀"]) {
+    const raw = prefix + last;
+    const { messages } = toMessages("`" + raw + "`", "slack");
+    const [body] = messages;
+    assert.equal(body.text, "&amp;".repeat(779) + "abcd…");
+    assert.equal(body.blocks[0].elements[0].elements[0].text, raw);
+  }
+  const exact = toMessages("`" + "&".repeat(780) + "`", "slack");
+  assert.equal(exact.messages[0].text, "&amp;".repeat(780));
+});

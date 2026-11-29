@@ -190,8 +190,28 @@ def _slack_elements(chunk, start, spans):
     return elements
 
 
-def _slack_body(elements):
-    return {"blocks": [{"type": "rich_text", "elements": elements}]}
+def _slack_fallback(text: str) -> str:
+    """Keep the escaped preview within Slack's budget, with room for a part number."""
+    escapes = {"&": "&amp;", "<": "&lt;", ">": "&gt;"}
+    parts = []
+    units = 0
+    for char in text:
+        token = escapes.get(char, char)
+        # Escapes are ASCII; supplementary-plane literals use two UTF-16 units.
+        units += len(token) + (ord(char) > 0xFFFF)
+        if units > 3900:
+            parts.append("…")
+            break
+        parts.append(token)
+    return "".join(parts)
+
+
+def _slack_body(text, elements):
+    return {
+        "text": _slack_fallback(text),
+        "mrkdwn": False,
+        "blocks": [{"type": "rich_text", "elements": elements}],
+    }
 
 
 def _slack_section(node, kind="rich_text_section"):
@@ -289,7 +309,7 @@ def _slack_parts(node: Node, run, warnings: list[str]):
     if node.kind in ("ul", "ol"):
         native = _slack_list(node) if size <= _SLACK_LIMIT else None
         if native is not None:
-            yield size, native
+            yield text, native
             return
         warnings.append("FORMAT_AS_TEXT")
     elif node.kind == "blockquote" and all(c.kind == "p" for c in node.children):
@@ -302,20 +322,20 @@ def _slack_parts(node: Node, run, warnings: list[str]):
     chunks = ((0, text),) if size <= _SLACK_LIMIT else _chunks(text, _SLACK_LIMIT)
     for offset, chunk in chunks:
         yield (
-            _units(chunk),
+            chunk,
             [{"type": kind, "elements": _slack_elements(chunk, offset, spans)}],
         )
 
 
 def _slack_messages(root: Node, warnings: list[str]):
-    bodies, pending = [], []
+    bodies, pending, summaries = [], [], []
     size = 0
     for block in root.children:
         block_run = _flatten(block)
         oversized = _units(block_run[0]) > _SLACK_LIMIT
         if oversized and pending:
-            bodies.append(_slack_body(pending))
-            size, pending = 0, []
+            bodies.append(_slack_body("\n\n".join(summaries), pending))
+            size, pending, summaries = 0, [], []
         slices = (
             _slack_list_slices(block)
             if oversized and block.kind in ("ul", "ol")
@@ -323,17 +343,22 @@ def _slack_messages(root: Node, warnings: list[str]):
         )
         for node in slices:
             run = block_run if node is block else _flatten(node)
-            for units, elements in _slack_parts(node, run, warnings):
+            for text, elements in _slack_parts(node, run, warnings):
                 if oversized:
-                    bodies.append(_slack_body(elements))
+                    bodies.append(_slack_body(text, elements))
                     continue
+                units = _units(text)
                 if pending and size + 2 + units > _SLACK_LIMIT:
-                    bodies.append(_slack_body(pending))
-                    size, pending = 0, []
+                    bodies.append(_slack_body("\n\n".join(summaries), pending))
+                    size, pending, summaries = 0, [], []
                 size += units + (2 if pending else 0)
+                summaries.append(text)
                 pending.extend(elements)
     if pending:
-        bodies.append(_slack_body(pending))
+        bodies.append(_slack_body("\n\n".join(summaries), pending))
+    if len(bodies) > 1:
+        for i, body in enumerate(bodies, 1):
+            body["text"] += f" ({i}/{len(bodies)})"
     return bodies
 
 

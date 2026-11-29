@@ -1,7 +1,9 @@
 package mdto
 
 import (
+	"fmt"
 	"sort"
+	"strings"
 	"unicode/utf16"
 )
 
@@ -132,27 +134,52 @@ func slackList(node *Node, depth int, out *[]SlackElement) bool {
 
 const slackLimit = 3000
 
+// Keep room below Slack's recommended 4000-character text limit for the
+// truncation indicator and multipart suffix, even when escaping expands text.
+const slackFallbackLimit = 3900
+
+func slackFallback(text string) string {
+	remaining := slackFallbackLimit
+	for i, r := range text {
+		switch r {
+		case '&':
+			remaining -= len("&amp;")
+		case '<', '>':
+			remaining -= len("&lt;")
+		default:
+			remaining -= utf16.RuneLen(r)
+		}
+		if remaining < 0 {
+			return textEscape.Replace(text[:i]) + "…"
+		}
+	}
+	return textEscape.Replace(text)
+}
+
 // Slack budgets a body in UTF-16 units of the equivalent text. Reserve two
 // units between document blocks, as in the plain document projection.
 type slackBatch struct {
-	messages []MessageBody
+	messages []SlackBody
 	current  []SlackElement
+	fallback []string
 	length   int
 	loss     bool
 }
 
 func (b *slackBatch) flush() {
 	if len(b.current) > 0 {
-		b.messages = append(b.messages, SlackBody{Blocks: []SlackBlock{{Type: "rich_text", Elements: b.current}}})
+		b.messages = append(b.messages, SlackBody{Text: slackFallback(strings.Join(b.fallback, "\n\n")), Blocks: []SlackBlock{{Type: "rich_text", Elements: b.current}}})
 		b.current = nil
+		b.fallback = nil
 		b.length = 0
 	}
 }
 
-func (b *slackBatch) add(elements []SlackElement, size int) {
+func (b *slackBatch) add(elements []SlackElement, text string) {
 	if len(elements) == 0 {
 		return
 	}
+	size := units(text)
 	if len(b.current) > 0 {
 		if b.length+2+size > slackLimit {
 			b.flush()
@@ -161,6 +188,7 @@ func (b *slackBatch) add(elements []SlackElement, size int) {
 		}
 	}
 	b.current = append(b.current, elements...)
+	b.fallback = append(b.fallback, text)
 	b.length += size
 }
 
@@ -176,7 +204,7 @@ func (b *slackBatch) section(text *stream, kind string) {
 		if kind == "rich_text_preformatted" {
 			entities = nil
 		}
-		b.add([]SlackElement{{Type: kind, Elements: slackInline(c, entities)}}, units(c.text))
+		b.add([]SlackElement{{Type: kind, Elements: slackInline(c, entities)}}, c.text)
 		if text.length > slackLimit {
 			b.flush()
 		}
@@ -201,19 +229,21 @@ func (b *slackBatch) list(node *Node, text *stream) {
 		return
 	}
 	if text.length <= slackLimit {
-		b.add(native, text.length)
+		b.add(native, text.out.String())
 		return
 	}
 	b.flush()
 	from, size := 0, 0
+	var lines []string
 	emit := func(to int) {
 		if from < to {
 			var elements []SlackElement
 			slackList(listSlice(node, from, to), 0, &elements)
-			b.add(elements, size)
+			b.add(elements, strings.Join(lines, "\n"))
 			b.flush()
 		}
 		from, size = to, 0
+		lines = nil
 	}
 	for i := range node.Children {
 		item := flattenNode(listSlice(node, i, i+1))
@@ -229,13 +259,14 @@ func (b *slackBatch) list(node *Node, text *stream) {
 				size++
 			}
 			size += item.length
+			lines = append(lines, item.out.String())
 		}
 	}
 	emit(len(node.Children))
 }
 
 func slackMessages(doc Document, all *stream, policy Policy) (Batch, error) {
-	b := slackBatch{messages: []MessageBody{}}
+	var b slackBatch
 	for _, node := range doc.Root.Children {
 		text := flattenNode(node)
 		if text.length > slackLimit {
@@ -280,11 +311,18 @@ func slackMessages(doc Document, all *stream, policy Policy) (Batch, error) {
 		warnings = append(warnings, "FORMAT_AS_TEXT")
 	}
 	if blankMessage(all.out.String()) {
-		b.messages = []MessageBody{}
+		b.messages = nil
 		warnings = append(warnings, "EMPTY_MESSAGE")
 	}
 	if policy == Strict && len(warnings) > 0 {
 		return Batch{}, ErrLoss
 	}
-	return Batch{Messages: b.messages, Diagnostics: notices(warnings)}, nil
+	messages := make([]MessageBody, len(b.messages))
+	for i, body := range b.messages {
+		if len(b.messages) > 1 {
+			body.Text += fmt.Sprintf(" (%d/%d)", i+1, len(b.messages))
+		}
+		messages[i] = body
+	}
+	return Batch{Messages: messages, Diagnostics: notices(warnings)}, nil
 }

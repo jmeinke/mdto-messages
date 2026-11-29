@@ -11,13 +11,15 @@ Render an LLM’s Markdown response for the chat app or email editor where someo
 | Email | `<p><strong>Ship</strong> today</p>` |
 | Telegram Bot API | `{"text":"Ship today","entities":[{"type":"bold","offset":0,"length":4}]}` |
 
+[![npm version](https://img.shields.io/npm/v/mdto-messages)](https://www.npmjs.com/package/mdto-messages) [![PyPI version](https://img.shields.io/pypi/v/mdto-messages)](https://pypi.org/project/mdto-messages/) [![Go Reference](https://pkg.go.dev/badge/github.com/jmeinke/mdto-messages.svg)](https://pkg.go.dev/github.com/jmeinke/mdto-messages) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 ## Try it in your browser
 
 The [Google Chat converter](https://mdtochat.com/google-chat), [email converter](https://mdtoemail.com) and [plain-text converter](https://mdtoplaintext.com) use the TypeScript library in the browser for paragraphs with emphasis, plain headings and simple bullet lists. The sites handle the clipboard and render more complex layouts themselves.
 
 ## Get started
 
-Version 0.1.0 uses the following install commands once published. To try the source before publication, see the [release guide](docs/release.md).
+Choose the package for your application. Each implementation runs locally.
 
 ### Go
 
@@ -79,6 +81,14 @@ Use `convert` for text or an HTML fragment a person can paste. Use `toMessages` 
 | Email, HTML | Escaped HTML fragment and text | — |
 
 For an application that only sends to Slack, Slack’s own Markdown block may already cover its rendering needs. mdto-messages is useful when the same response travels to several destinations, or when the application needs separate links, formatting entities, or diagnostics before sending. [Choosing a renderer](docs/alternatives.md) · [Platform details](docs/platforms.md) · [Examples for Telegram, Slack and email](docs/how-to.md) · [API reference](docs/api.md)
+
+## Platform guides
+
+- [How do I send Markdown to Telegram without parse mode?](docs/telegram.md)
+- [How do I convert Markdown to Slack Block Kit?](docs/slack.md)
+- [How do I produce both parts of an HTML email?](docs/email.md)
+- [How do I send an LLM response to Discord with mentions disabled?](docs/discord.md)
+- [Why do WhatsApp drafts use single asterisks?](docs/whatsapp.md)
 
 ## Compatibility and limits
 

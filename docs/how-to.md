@@ -1,4 +1,6 @@
-# Common conversions
+# Sending Telegram and Slack messages and building email drafts
+
+[Telegram entities](telegram.md) · [Slack blocks](slack.md) · [HTML email](email.md) · [Discord bodies](discord.md) · [WhatsApp drafts](whatsapp.md)
 
 ## Send Telegram content through your bot
 
@@ -15,11 +17,11 @@ import { toMessages } from "mdto-messages";
 
 const batch = toMessages("**Changes**\n\n- Fix the import\n- Add an example", "slack");
 for (const body of batch.messages) {
-  await slack.chat.postMessage({ channel, text: "Changes to the import and example", ...body });
+  await slack.chat.postMessage({ ...body, channel });
 }
 ```
 
-The [complete Node example](../examples/slack/send.ts) uses Slack’s WebClient. Its [offline transport check](../examples/slack/check.mjs) verifies the serialized request bodies. Choose a meaningful plain-text fallback for notifications and screen readers. The SDK client, channel selection and retry handling belong to the caller.
+The [complete Node example](../examples/slack/send.ts) uses Slack’s WebClient. Its [offline transport check](../examples/slack/check.mjs) verifies the serialized request bodies. On the development branch each part includes a notification and screen-reader fallback. To override it, put `text: summary` after `...body`. With the published 0.1.0, supply that field yourself. The SDK client, channel selection and retry handling belong to the caller.
 
 ## Create a multipart email
 

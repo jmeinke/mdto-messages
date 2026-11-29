@@ -175,6 +175,35 @@ class Conformance(unittest.TestCase):
         with self.assertRaisesRegex(ConversionError, "^LIMIT:"):
             to_messages(long + " **b**", "telegram")
 
+    def test_slack_notification_text_tracks_the_blocks_in_each_message(self):
+        from mdto_messages import to_messages
+
+        first = "A" * 3000
+        messages = to_messages(first + "\n\n3. **Three**\n4. Four", "slack").messages
+        self.assertEqual([body["text"] for body in messages], [
+            first + " (1/2)", "3. Three\n4. Four (2/2)",
+        ])
+        self.assertTrue(all(body["mrkdwn"] is False for body in messages))
+
+    def test_slack_fallback_escapes_controls_and_preserves_complete_entities(self):
+        from mdto_messages import to_messages
+
+        def code_message(text):
+            return to_messages(f"`{text}`", "slack").messages[0]
+
+        for literal, expected in [
+            ("<&>", "&lt;&amp;&gt;"),
+            ("&" * 780, "&amp;" * 780),
+            ("&" * 779 + "abc😀z", "&amp;" * 779 + "abc😀…"),
+            ("&" * 779 + "abcd😀", "&amp;" * 779 + "abcd…"),
+            ("&" * 779 + "ab<&", "&amp;" * 779 + "ab…"),
+        ]:
+            with self.subTest(literal=literal[:10], length=len(literal)):
+                message = code_message(literal)
+                self.assertEqual(message["text"], expected)
+                section = message["blocks"][0]["elements"][0]
+                self.assertEqual(section["elements"][0]["text"], literal)
+
     def test_slack_native_blocks(self):
         from mdto_messages import to_messages
 

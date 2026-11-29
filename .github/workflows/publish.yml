@@ -34,6 +34,21 @@ jobs:
           dist_tag=latest
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then dist_tag=next; fi
           npm publish "$RUNNER_TEMP"/mdto-messages-*.tgz --tag "$dist_tag" --provenance --access public --ignore-scripts
+      - name: Verify published npm provenance
+        run: |
+          version=$(node -p "require('./package.json').version")
+          digest=$(sha512sum "$RUNNER_TEMP/mdto-messages-$version.tgz" | cut -d' ' -f1)
+          url="https://registry.npmjs.org/-/npm/v1/attestations/mdto-messages@$version"
+          for attempt in {1..12}; do
+            if curl -fsS "$url" | jq -e --arg package "pkg:npm/mdto-messages@$version" \
+                --arg sha512 "$digest" --arg repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+                --arg ref "$GITHUB_REF" --arg commit "$GITHUB_SHA" -f scripts/npm-provenance.jq | grep -qx true; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Published artifact has no matching GitHub build attestation"
+          exit 1
   pypi:
     if: github.ref_type == 'tag' && inputs.registry == 'pypi'
     runs-on: ubuntu-latest

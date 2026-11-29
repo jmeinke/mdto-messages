@@ -3,6 +3,7 @@ package mdto
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"slices"
@@ -478,7 +479,12 @@ func TestSlackSplitsOrderedListAtItemBoundaries(t *testing.T) {
 		t.Fatalf("ordered list split: %v", err)
 	}
 	for i, message := range batch.Messages {
-		list := message.(SlackBody).Blocks[0].Elements[0]
+		body := message.(SlackBody)
+		want := fmt.Sprintf("%d. %s (%d/2)", i+3, x, i+1)
+		if body.Text != want || body.Mrkdwn {
+			t.Errorf("body %d: incorrect plain-text fallback", i+1)
+		}
+		list := body.Blocks[0].Elements[0]
 		if list.Type != "rich_text_list" || list.Offset != 2+i || len(list.Elements) != 1 || list.Elements[0].Elements[0].Text != x {
 			t.Fatalf("body %d lost its list numbering or text", i)
 		}
@@ -529,6 +535,42 @@ func TestDiscordSplitsAfterCanonicalizingDestinations(t *testing.T) {
 			if got := units(m.(DiscordBody).Content); got > 2000 {
 				t.Fatalf("Discord message has %d UTF-16 units after URL canonicalization", got)
 			}
+		}
+	}
+}
+
+func TestSlackEscapesFallbackAndPreservesBlocks(t *testing.T) {
+	input := "`<!channel> & <@U123>`"
+	got, err := ToMessages(input, Slack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := got.Messages[0].(SlackBody)
+	if body.Text != "&lt;!channel&gt; &amp; &lt;@U123&gt;" || body.Mrkdwn {
+		t.Fatalf("fallback: %q", body.Text)
+	}
+	if blockText := body.Blocks[0].Elements[0].Elements[0].Text; blockText != "<!channel> & <@U123>" {
+		t.Fatalf("block: %q", blockText)
+	}
+}
+
+func TestSlackEscapedFallbackBudget(t *testing.T) {
+	const ampCount = 779
+	amps := strings.Repeat("&", ampCount)
+	escaped := strings.Repeat("&amp;", ampCount)
+	for _, tc := range []struct{ tail, want string }{
+		{"😀abc", "😀abc"}, // 3895 + 5 UTF-16 units exactly fits.
+		{"😀abcd", "😀abc…"},
+		{"aaaa😀", "aaaa…"}, // A supplementary scalar needs two units.
+		{"a&", "a…"},       // An escape must fit in full.
+	} {
+		got, err := ToMessages("`"+amps+tc.tail+"`", Slack)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := got.Messages[0].(SlackBody)
+		if body.Text != escaped+tc.want {
+			t.Errorf("wrong fallback suffix for %q", tc.tail)
 		}
 	}
 }

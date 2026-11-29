@@ -13,3 +13,7 @@ When a dependency changes, regenerate the runtime inventory with `packages/pytho
 Use Conventional Commits with an English summary, such as `fix(go): preserve link targets` or `docs: clarify installation`. Use `feat` for new features and `fix` for bug fixes. A scope is optional. Mark breaking changes with `!` before the colon or a `BREAKING CHANGE:` footer.
 
 Contributions use the project’s MIT license. For private vulnerability reports, see [SECURITY.md](SECURITY.md).
+
+## Install the Python checkout
+
+From the repository root, run `python -m pip install ./packages/python` in a virtual environment. To install a specific source revision directly, use `python -m pip install "mdto-messages @ git+https://github.com/jmeinke/mdto-messages.git@COMMIT#subdirectory=packages/python"` and replace COMMIT with its full Git hash.

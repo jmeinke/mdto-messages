@@ -3,10 +3,30 @@
 | Operation | TypeScript | Go | Python |
 |---|---|---|---|
 | Render a draft | `convert(input, target, options?)` | `mdto.Convert(input, target)` | `convert(input, target, *, policy=…, max_input_length=…)` |
-| Build API content | `toMessages(input, target, options?)` | `mdto.ToMessages(input, target)` | `to_messages(input, target, *, policy=…, max_input_length=…)` |
-| Inspect the normalized document | `parseDocument(input)` | `mdto.ParseDocument(input)` | `parse_document(input)` |
+| Build message bodies | `toMessages(input, target, options?)` | `mdto.ToMessages(input, target)` | `to_messages(input, target, *, policy=…, max_input_length=…)` |
+| Inspect the normalized document | `parseDocument(input, options?)` | `mdto.ParseDocument(input)` | `parse_document(input, *, policy=…, max_input_length=…)` |
 
 Draft results contain text, a format identifier and structured diagnostics. HTML-capable targets also return an escaped fragment. Message batches contain ordered message bodies and diagnostics. Each diagnostic carries a stable code, a severity and an action description. The [catalog](../spec/diagnostics.json) lists supported codes. The [document schema](../spec/ir/v1.schema.json) describes version 1 of the public tree.
+
+## Parameters
+
+| Parameter | Accepted values | Scope |
+|---|---|---|
+| Markdown input | Unicode string | All operations |
+| Draft target | plaintext, html, email, whatsapp, threema, signal, viber, google-chat, discord, telegram, teams, slack | convert |
+| Message target | whatsapp, threema, viber, google-chat, discord, telegram, teams, slack | toMessages |
+| Policy | readable (default), compact, strict | All operations |
+| Input budget | 1–131072 UTF-16 units (default 32768) | All operations |
+
+## Return values
+
+| Operation | Fields | Example |
+|---|---|---|
+| convert | target, format, text, optional HTML fragment, diagnostics | [Multipart email](email.md) |
+| toMessages | messages in send order, diagnostics | [Telegram entities](telegram.md), [Slack blocks](slack.md) |
+| parseDocument | Version 1 normalized document and warning codes | [Document schema](../spec/ir/v1.schema.json) |
+
+Go exposes the options through `ConvertWith(input, target, opts)`, `ToMessagesWith(input, target, opts)` and `ParseDocumentWith(input, opts)`. For example, `mdto.ConvertWith("**Ship**", mdto.WhatsApp, mdto.Options{Policy: mdto.Strict})` returns a draft and an error value.
 
 ## Options and errors
 

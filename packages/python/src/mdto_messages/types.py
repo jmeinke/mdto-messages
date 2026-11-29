@@ -109,6 +109,8 @@ class SlackBlock(TypedDict):
 
 
 class SlackBody(TypedDict):
+    text: str
+    mrkdwn: Literal[False]
     blocks: list[SlackBlock]
 
 

@@ -1,6 +1,7 @@
 package mdto_test
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/jmeinke/mdto-messages"
@@ -15,7 +16,7 @@ func ExampleConvert() {
 	// Output: Review the *draft*.
 }
 
-func ExampleToMessages() {
+func ExampleToMessages_telegram() {
 	batch, err := mdto.ToMessages("Ship **today**", mdto.Telegram)
 	if err != nil {
 		panic(err)
@@ -23,4 +24,23 @@ func ExampleToMessages() {
 	body := batch.Messages[0].(mdto.TelegramBody)
 	fmt.Println(body.Text, body.Entities[0].Type)
 	// Output: Ship today bold
+}
+
+func ExampleToMessages_slack() {
+	batch, err := mdto.ToMessages("Ship **today**", mdto.Slack)
+	if err != nil {
+		panic(err)
+	}
+	body := batch.Messages[0].(mdto.SlackBody)
+	fmt.Println(body.Text)
+	fmt.Println(body.Blocks[0].Type)
+	// Output:
+	// Ship today
+	// rich_text
+}
+
+func ExampleConvertWith() {
+	_, err := mdto.ConvertWith("Ship today", mdto.Plaintext, mdto.Options{MaxInputLength: 5})
+	fmt.Println(errors.Is(err, mdto.ErrLimit))
+	// Output: true
 }

@@ -24,6 +24,7 @@ Create a draft GitHub Release from the published tag and the corresponding dated
 
 ```sh
 set -eu
+test -z "$(git status --porcelain)"
 tag=$(git describe --tags --exact-match HEAD)
 assets=$(mktemp -d)
 npm ci --ignore-scripts
@@ -33,6 +34,7 @@ packages/python/.venv/bin/python scripts/inventory.py > "$assets/runtime-sbom.js
 npm sbom --package-lock-only --sbom-format=cyclonedx > "$assets/sbom.json"
 gh release upload "$tag" "$assets/runtime-sbom.json" "$assets/sbom.json"
 ```
+
 Verify the three public installation examples before announcing the release.
 
 Refresh the version-specific Slack notes in the guides and sync the website snapshot after publication.

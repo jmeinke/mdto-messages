@@ -1,6 +1,6 @@
-import { flatten, type Entity } from "./flatten.js";
+import { chunks, flatten, type Entity } from "./flatten.js";
 export type { Entity } from "./flatten.js";
-import { nativeSlack, slackElements, type SlackBody } from "./slack.js";
+import { renderSlack, type SlackBody } from "./slack.js";
 export type { SlackBody } from "./slack.js";
 import { normalizeLink } from "./links.js";
 import {
@@ -24,15 +24,17 @@ export interface DiscordBody {
 
 const blankMessage = /^[\s\u0085]*$/u;
 
-function discordText(text: string): string {
-  const escape = (part: string) =>
-    part.replace(/[\\`*_~|<>#\[\]()\-+.]/g, "\\$&");
+const discordUrlPattern = /(https?:\/\/[^\s\u0085<>]+)/gi;
+
+function mapDiscordUrls(
+  text: string,
+  prose: (value: string) => string,
+  link: (value: string) => string,
+): string {
   return text
-    .split(/(https?:\/\/[^\s\u0085<>]+)/gi)
+    .split(discordUrlPattern)
     .map((part, i) => {
-      if (i % 2 === 0) return escape(part);
-      // A plaintext link fallback encloses the URL in parentheses. Keep
-      // parentheses that belong to the URL and escape the surrounding prose.
+      if (i % 2 === 0) return prose(part);
       let balance = 0;
       for (const character of part) {
         if (character === "(") balance++;
@@ -44,35 +46,24 @@ function discordText(text: string): string {
         balance++;
       }
       const url = normalizeLink(part.slice(0, end));
-      if (!url) return escape(part);
-      const rendered = /[*~|`\[\]]|__/.test(url) ? "<" + url + ">" : url;
-      return rendered + escape(part.slice(end));
+      return url ? link(url) + prose(part.slice(end)) : prose(part);
     })
     .join("");
 }
 
-/** Each chunk is bounded in UTF-16 units and ends at a Unicode scalar boundary. */
-function chunks(
-  text: string,
-  limit: number,
-): { start: number; text: string }[] {
-  const result = [];
-  let start = 0;
-  while (start < text.length) {
-    let end = Math.min(text.length, start + limit);
-    if (end < text.length) {
-      if (/[\uDC00-\uDFFF]/.test(text[end])) end--;
-      const preferred = text.lastIndexOf("\n", end - 1);
-      if (preferred >= start + limit / 2) end = preferred + 1;
-    }
-    result.push({ start, text: text.slice(start, end) });
-    start = end;
-  }
-  return result;
+function discordText(text: string): string {
+  return mapDiscordUrls(
+    text,
+    (part) => part.replace(/[\\`*_~|<>#\[\]()\-+.]/g, "\\$&"),
+    (url) => (/[*~|`\[\]]|__/.test(url) ? "<" + url + ">" : url),
+  );
 }
-
 export type SingleTarget =
-  "whatsapp" | "threema" | "viber" | "teams" | "google-chat";
+  | "whatsapp"
+  | "threema"
+  | "viber"
+  | "teams"
+  | "google-chat";
 export type ApiTarget = "telegram" | "slack" | "discord" | SingleTarget;
 export interface MessageBodies {
   telegram: TelegramBody;
@@ -195,18 +186,18 @@ export function toMessages(
     );
   }
   const run = flatten(doc.root);
-  if (target === "slack" && has(doc.root, ["ul", "ol", "blockquote", "pre"])) {
-    const native =
-      run.text.length <= 3000 &&
-      !blankMessage.test(run.text) &&
-      nativeSlack(doc.root);
-    if (native) {
-      if (options.policy === "strict" && warnings.size)
-        throw new ConversionError("LOSS");
-      return { messages: [native], diagnostics: describe(warnings) };
-    }
-    warnings.add("FORMAT_AS_TEXT");
-  } else if (losesBlockStructure(doc.root)) warnings.add("FORMAT_AS_TEXT");
+  if (target === "slack") {
+    const batch = renderSlack(doc.root);
+    if (batch.simplified) warnings.add("FORMAT_AS_TEXT");
+    if (blankMessage.test(run.text)) warnings.add("EMPTY_MESSAGE");
+    if (options.policy === "strict" && warnings.size)
+      throw new ConversionError("LOSS");
+    return {
+      messages: blankMessage.test(run.text) ? [] : batch.messages,
+      diagnostics: describe(warnings),
+    };
+  }
+  if (losesBlockStructure(doc.root)) warnings.add("FORMAT_AS_TEXT");
   let { text, entities } = run;
   if (target === "discord") {
     if (entities.length) warnings.add("FORMAT_AS_TEXT");
@@ -215,6 +206,14 @@ export function toMessages(
       ...options,
       policy: options.policy === "compact" ? "compact" : "readable",
     }).text;
+    // A Unicode hostname may grow substantially when encoded as an ASCII URL.
+    // Size the final URLs before reserving space for Discord marker escaping.
+    text = mapDiscordUrls(
+      text,
+      (part) => part,
+      (url) => url,
+    );
+    if (text.length > 262144) throw new ConversionError("LIMIT");
   }
   if (blankMessage.test(text)) warnings.add("EMPTY_MESSAGE");
   if (target === "telegram") {
@@ -239,7 +238,7 @@ export function toMessages(
   const messages: (TelegramBody | SlackBody | DiscordBody)[] = [];
   if (!blankMessage.test(text)) {
     // Reserve two UTF-16 units per input unit for Discord Markdown escaping.
-    const limit = { telegram: 4096, slack: 3000, discord: 1000 }[target];
+    const limit = { telegram: 4096, discord: 1000 }[target];
     for (const chunk of chunks(text, limit)) {
       if (target === "telegram") {
         const spans: Entity[] = [];
@@ -259,20 +258,6 @@ export function toMessages(
         if (spans.length > 100 || blankMessage.test(chunk.text))
           throw new ConversionError("LIMIT");
         messages.push({ text: chunk.text, entities: spans });
-      } else if (target === "slack") {
-        messages.push({
-          blocks: [
-            {
-              type: "rich_text",
-              elements: [
-                {
-                  type: "rich_text_section",
-                  elements: slackElements(chunk.text, chunk.start, entities),
-                },
-              ],
-            },
-          ],
-        });
       } else {
         const content = discordText(chunk.text);
         messages.push({ content, allowed_mentions: { parse: [] } });

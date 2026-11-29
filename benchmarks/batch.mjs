@@ -14,10 +14,10 @@ for (const { name, block, repeat } of corpus) {
   ]) {
     const durations = [];
     let result;
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < 1020; i++) {
       const start = performance.now();
       result = render(input);
-      if (i >= 5) durations.push(performance.now() - start);
+      if (i >= 20) durations.push(performance.now() - start);
     }
     durations.sort((a, b) => a - b);
     console.log(
@@ -26,7 +26,8 @@ for (const { name, block, repeat } of corpus) {
         engine,
         inputBytes: Buffer.byteLength(input),
         outputBytes: Buffer.byteLength(result),
-        medianMs: +durations[5].toFixed(3),
+        samples: durations.length,
+        medianMs: +((durations[499] + durations[500]) / 2).toFixed(3),
       }),
     );
   }

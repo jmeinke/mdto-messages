@@ -60,14 +60,7 @@ type Result struct {
 	HTML        *string      `json:"html,omitempty"`
 }
 
-func oneOptions(args []Options) (Options, error) {
-	if len(args) > 1 {
-		return Options{}, fmt.Errorf("%w: supply at most one Options value", ErrInvalidInput)
-	}
-	var opts Options
-	if len(args) > 0 {
-		opts = args[0]
-	}
+func (opts Options) validated() (Options, error) {
 	switch opts.Policy {
 	case "", Readable, Compact, Strict:
 	default:

@@ -190,8 +190,48 @@ class Conformance(unittest.TestCase):
         self.assertEqual(blocks[1]["indent"], 1)
         self.assertTrue(blocks[0]["elements"][0]["elements"][0]["style"]["bold"])
         self.assertEqual(blocks[-1]["elements"], [{"type": "text", "text": "code"}])
-        fallback = to_messages("> " + "x" * 3001, "slack")
-        self.assertEqual([d["code"] for d in fallback.diagnostics], ["FORMAT_AS_TEXT"])
+        long_quote = to_messages("> " + "x" * 3001, "slack", policy="strict")
+        self.assertEqual(
+            [b["blocks"][0]["elements"][0]["type"] for b in long_quote.messages],
+            ["rich_text_quote"] * 2,
+        )
+        mixed = to_messages("- a\n- b\n\n| a | b |\n|---|---|\n| 1 | 2 |", "slack")
+        self.assertEqual(
+            [b["type"] for b in mixed.messages[0]["blocks"][0]["elements"]],
+            ["rich_text_list", "rich_text_section"],
+        )
+        self.assertEqual([d["code"] for d in mixed.diagnostics], ["TABLE_AS_ROWS"])
+
+    def test_slack_splits_native_lists_and_keeps_links_across_scalar_boundaries(self):
+        from mdto_messages import to_messages
+
+        draft = "9. " + "a" * 1700 + "\n10. " + "b" * 1700 + "\n11. last"
+        result = to_messages(draft, "slack", policy="strict")
+        lists = [body["blocks"][0]["elements"][0] for body in result.messages]
+        self.assertEqual([block["offset"] for block in lists], [8, 9])
+        self.assertEqual([len(block["elements"]) for block in lists], [1, 2])
+        label = "😀" * 1501
+        quote = to_messages(
+            f"> [{label}](https://example.org)", "slack", policy="strict"
+        )
+        quote_blocks = [body["blocks"][0]["elements"][0] for body in quote.messages]
+        self.assertEqual(
+            [block["type"] for block in quote_blocks], ["rich_text_quote"] * 2
+        )
+        links = [block["elements"][0] for block in quote_blocks]
+        self.assertEqual([l["url"] for l in links], ["https://example.org"] * 2)
+        self.assertEqual("".join(l["text"] for l in links), label)
+
+    def test_discord_bounds_idn_expansion_before_splitting(self):
+        from mdto_messages import to_messages
+
+        url = "https://" + ".".join("é" for _ in range(21))
+        markdown = " ".join([f"[x]({url})"] * 15)
+        messages = to_messages(markdown, "discord").messages
+        self.assertGreater(len(messages), 1)
+        self.assertTrue(
+            all(len(m["content"].encode("utf-16-le")) <= 4000 for m in messages)
+        )
 
     def test_adjacent_raw_blocks_and_telegram_link_priority(self):
         from mdto_messages import to_messages
@@ -286,7 +326,13 @@ class Conformance(unittest.TestCase):
             convert("[Müller](https://müller.de)", "html").html,
             '<p><a href="https://xn--mller-kva.de">Müller</a></p>',
         )
-        self.assertIn("xn--fa-hia.de", convert("[Link](https://faß.de)").text)
+        self.assertEqual(
+            convert("[Link](https://faß.de)").text, "Link (https://faß.de)"
+        )
+        self.assertIn("xn--", convert("[Link](https://müllеr.de)").text)  # Cyrillic е
+        self.assertEqual(convert("2*3*4", "whatsapp").text, "2*3*4")
+        self.assertEqual(convert("2*three*4", "whatsapp").text, "2_three_4")
+        self.assertEqual(convert("`2*3*4`", "whatsapp").text, "`2*3*4`")
         for href in [
             "https://me@müller.de/x",
             "https://müller.de/%zz",

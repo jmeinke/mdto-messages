@@ -139,8 +139,33 @@ test("international domains keep authored path, scheme and port", () => {
   const href = "HTTPS://bücher.example:443/a%2Fb?q=x#top";
   assert.equal(
     convert("[B](" + href + ")").text,
-    "B (HTTPS://xn--bcher-kva.example:443/a%2Fb?q=x#top)",
+    "B (HTTPS://bücher.example:443/a%2Fb?q=x#top)",
   );
+});
+
+test("display Unicode only for validated Latin hosts and preserve destination URLs", () => {
+  assert.equal(convert("<https://müller.de>").text, "https://müller.de");
+  assert.equal(convert("<https://aа.de>").text, "https://xn--a-8sb.de");
+  assert.equal(
+    convert("[x](https://xn--mller-kva.de)").text,
+    "x (https://xn--mller-kva.de)",
+  );
+  assert.equal(
+    convert("[Müller](https://müller.de)", "email").html,
+    '<p><a href="https://xn--mller-kva.de">Müller</a></p>',
+  );
+});
+
+test("WhatsApp preserves digit-delimited numeric products without changing other emphasis", () => {
+  assert.equal(
+    convert("2*3*4 and 10*20*30", "whatsapp").text,
+    "2*3*4 and 10*20*30",
+  );
+  assert.equal(
+    convert("2*three*4 and *3* and `2*3*4`", "whatsapp").text,
+    "2_three_4 and _3_ and `2*3*4`",
+  );
+  assert.equal(convert("2*3*4", "google-chat").text, "2_3_4");
 });
 
 test("invalid target and options errors explain the accepted values", () => {

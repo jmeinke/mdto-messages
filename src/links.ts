@@ -46,3 +46,17 @@ export function normalizeLink(url: string): string | undefined {
   }
   return absoluteLink.test(url) ? url : undefined;
 }
+
+/** Preserve an authored Latin hostname for readers, after the destination
+ * has passed IDNA and URL validation. Other scripts use the ASCII URL. */
+export function displayLink(authored: string, destination: string): string {
+  const match = /^(https?:\/\/)([^/:?#]+)(.*)$/i.exec(authored);
+  if (!match || !/[^\x00-\x7f]/.test(match[2])) return destination;
+  const host = match[2].normalize("NFC");
+  for (const c of host) {
+    if (/^[A-Za-z0-9.-]$/.test(c)) continue;
+    if (!/^[\u00c0-\u024f\u1e00-\u1eff]$/u.test(c) || !/^\p{L}$/u.test(c))
+      return destination;
+  }
+  return match[1] + host + match[3];
+}

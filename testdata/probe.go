@@ -21,7 +21,7 @@ func main() {
 		values := []any{r}
 		for _, t := range []string{"plaintext", "whatsapp", "google-chat"} {
 			for _, policy := range []string{"compact", "readable"} {
-				draft, err := mdto.Convert(s, mdto.Target(t), mdto.Options{Policy: mdto.Policy(policy)})
+				draft, err := mdto.ConvertWith(s, mdto.Target(t), mdto.Options{Policy: mdto.Policy(policy)})
 				if err != nil {
 					panic(err)
 				}

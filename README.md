@@ -11,6 +11,10 @@ Render an LLM’s Markdown response for the chat app or email editor where someo
 | Email | `<p><strong>Ship</strong> today</p>` |
 | Telegram Bot API | `{"text":"Ship today","entities":[{"type":"bold","offset":0,"length":4}]}` |
 
+## Try it in your browser
+
+[Chat drafts](https://mdtochat.com) · [Email](https://mdtoemail.com) · [Plain text](https://mdtoplaintext.com)
+
 ## Get started
 
 The current source is available on GitHub. These commands work before the first npm or PyPI publication.
@@ -82,9 +86,7 @@ Use `convert` for text or an HTML fragment a person can paste. Use `toMessages` 
 | Signal, plaintext | Readable text | — |
 | Email, HTML | Escaped HTML fragment and text | — |
 
-For an application that only sends to Slack, Slack’s own Markdown block may already cover its rendering needs. mdto-messages is useful when the same response travels to several destinations, or when the application needs separate links, formatting entities, or diagnostics before sending. [Platform details](docs/platforms.md) · [Examples for Telegram, Slack and email](docs/how-to.md) · [API reference](docs/api.md)
-
-Try a draft in the related web tools: [Markdown to Chat](https://mdtochat.com), [Markdown to Email](https://mdtoemail.com) and [Markdown to Plain Text](https://mdtoplaintext.com).
+For an application that only sends to Slack, Slack’s own Markdown block may already cover its rendering needs. mdto-messages is useful when the same response travels to several destinations, or when the application needs separate links, formatting entities, or diagnostics before sending. [Choosing a renderer](docs/alternatives.md) · [Platform details](docs/platforms.md) · [Examples for Telegram, Slack and email](docs/how-to.md) · [API reference](docs/api.md)
 
 ## Compatibility and limits
 
@@ -92,6 +94,6 @@ Composer behavior varies by app and version. The repository tests output and req
 
 Node 20.19 and Python 3.10 are compatibility floors for existing applications. CI also exercises Node 24 and Python 3.12. For a new deployment, choose a runtime receiving security updates from its provider.
 
-The 4,640-byte benchmark took about 0.97 ms in TypeScript and 0.36 ms in Go on an Apple M5 Max. [Workload and measurements](docs/benchmarks/README.md)
+Median conversion time for the 4,640-byte workload was 0.375 ms in TypeScript and 0.266 ms in Go on an Apple M5 Max. [Workload and measurements](docs/benchmarks/README.md)
 
 During 0.x, a minor release may change a public API. Patch releases preserve public signatures. Breaking changes and migrations belong in the [changelog](CHANGELOG.md). Project code is licensed under [MIT](LICENSE).

@@ -1,8 +1,10 @@
 package buffer
 
 import (
-	"github.com/jmeinke/mdto-messages"
+	"errors"
 	"testing"
+
+	"github.com/jmeinke/mdto-messages"
 )
 
 func TestChunkBoundaries(t *testing.T) {
@@ -23,5 +25,19 @@ func TestChunkBoundaries(t *testing.T) {
 		if e != nil || got.Text != want.Text {
 			t.Fatalf("cut %d", i)
 		}
+	}
+}
+
+func TestFinishWithAppliesOptionsAndCloses(t *testing.T) {
+	var b DraftBuffer
+	if err := b.Append([]byte("**styled**")); err != nil {
+		t.Fatal(err)
+	}
+	_, err := b.FinishWith(mdto.Plaintext, mdto.Options{Policy: mdto.Strict})
+	if !errors.Is(err, mdto.ErrLoss) {
+		t.Fatalf("strict finish returned %v", err)
+	}
+	if _, err := b.Finish(mdto.Plaintext); !errors.Is(err, mdto.ErrInvalidInput) {
+		t.Fatalf("second finish returned %v", err)
 	}
 }

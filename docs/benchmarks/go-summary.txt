@@ -1,0 +1,43 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/jmeinke/mdto-messages
+cpu: Apple M5 Max
+                      │ docs/benchmarks/go.txt │
+                      │         sec/op         │
+Convert/small-18                  6.045µ ± 10%
+Convert/medium-18                 265.8µ ±  3%
+Convert/large-18                  1.474m ±  3%
+Convert/unicode-18                398.0µ ±  3%
+Convert/nested-18                 138.0µ ±  3%
+Convert/wide-table-18             187.3µ ±  2%
+geomean                           170.3µ
+
+                      │ docs/benchmarks/go.txt │
+                      │          B/s           │
+Convert/small-18                  2.999Mi ± 9%
+Convert/medium-18                 16.65Mi ± 3%
+Convert/large-18                  17.04Mi ± 3%
+Convert/unicode-18                21.09Mi ± 2%
+Convert/nested-18                 10.57Mi ± 3%
+Convert/wide-table-18             10.49Mi ± 2%
+geomean                           11.21Mi
+
+                      │ docs/benchmarks/go.txt │
+                      │          B/op          │
+Convert/small-18                  24.71Ki ± 0%
+Convert/medium-18                 454.0Ki ± 0%
+Convert/large-18                  2.618Mi ± 0%
+Convert/unicode-18                692.5Ki ± 0%
+Convert/nested-18                 244.6Ki ± 0%
+Convert/wide-table-18             379.5Ki ± 0%
+geomean                           352.9Ki
+
+                      │ docs/benchmarks/go.txt │
+                      │       allocs/op        │
+Convert/small-18                    252.0 ± 0%
+Convert/medium-18                  6.646k ± 0%
+Convert/large-18                   41.92k ± 0%
+Convert/unicode-18                 10.25k ± 0%
+Convert/nested-18                  3.880k ± 0%
+Convert/wide-table-18              6.717k ± 0%
+geomean                            5.155k

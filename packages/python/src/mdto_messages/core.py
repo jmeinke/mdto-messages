@@ -124,6 +124,40 @@ def _normalize_link(url: str) -> str | None:
     return normalized if _allowed(normalized) else None
 
 
+def _display_link(authored: str, normalized: str) -> str:
+    if authored == normalized:
+        return normalized
+    match = re.match(r"(https?://)([^:/?#]+)(.*)", authored, re.IGNORECASE | re.ASCII)
+    if not match:
+        return normalized
+    hostname = unicodedata.normalize("NFC", match[2])
+    if all(
+        (ch.isascii() and (ch.isalnum() or ch in ".-"))
+        or (
+            ch.isalpha()
+            and (0x00C0 <= ord(ch) <= 0x024F or 0x1E00 <= ord(ch) <= 0x1EFF)
+        )
+        for ch in hostname
+    ):
+        return match[1] + hostname + match[3]
+    return normalized
+
+
+def _numeric_emphasis(nodes: list[SyntaxTreeNode], index: int) -> bool:
+    n = nodes[index]
+    if not (0 < index < len(nodes) - 1 and n.type == "em" and n.markup == "*"):
+        return False
+    left, right = nodes[index - 1], nodes[index + 1]
+    return (
+        left.type == right.type == "text"
+        and re.search(r"[0-9]$", left.content) is not None
+        and re.match(r"[0-9]", right.content) is not None
+        and len(n.children) == 1
+        and n.children[0].type == "text"
+        and re.fullmatch(r"[0-9]+", n.children[0].content) is not None
+    )
+
+
 def _has_link(nodes: list[Node]) -> bool:
     return any(n.kind == "a" or _has_link(n.children) for n in nodes)
 
@@ -401,12 +435,12 @@ class _Renderer:
         if normalized is None:
             self.warn("LINK_OMITTED")
             return Fragment(text, content)
-        url = normalized
-        if not text:
-            text, content = url, text_nodes(url)
+        display = _display_link(url, normalized)
+        if not text or text in (url, normalized):
+            text, content = display, text_nodes(display)
         return Fragment(
-            text if text == url else f"{text} ({url})",
-            [Node("a", content, url=url)],
+            text if text == display else f"{text} ({display})",
+            [Node("a", content, url=normalized)],
         )
 
     @staticmethod
@@ -459,6 +493,13 @@ class _Renderer:
             # After a list or quote, the parser appends backlinks as block siblings.
             nodes_in_block = [c for c in nodes_in_block if c.type != "footnote_anchor"]
         children = [self.visit(c, depth + 1) for c in nodes_in_block]
+        if self.target == "whatsapp":
+            for i, part in enumerate(children):
+                if _numeric_emphasis(nodes_in_block, i):
+                    children[i] = _literal(
+                        "*" + nodes_in_block[i].children[0].content + "*"
+                    )
+
         sep = (
             ("\n" if self.policy == "compact" else "\n\n")
             if kind in ("root", "blockquote", "footnote", "footnote_block")

@@ -7,8 +7,8 @@ from typing import Literal, get_args, overload
 
 from .core import (
     ConversionError,
-    _allowed,
     _diagnostics,
+    _normalize_link,
     _unknown_target,
     convert,
     parse_document,
@@ -129,24 +129,31 @@ def _blank(text: str) -> bool:
     return re.fullmatch(r"[\s\ufeff]*", text) is not None
 
 
-def _discord_text(chunk: str) -> str:
-    def escape(text: str) -> str:
-        return re.sub(r"([\\`*_~|<>#\[\]()\-+.])", r"\\\1", text)
-
-    parts = []
+def _discord_segments(text: str):
+    """Separate validated destinations from literal Markdown or surrounding prose."""
     start = 0
-    for match in re.finditer(r"https?://[^\s\ufeff<>]+", chunk, re.IGNORECASE):
+    for match in re.finditer(r"https?://[^\s\ufeff<>]+", text, re.IGNORECASE):
         url = match[0]
         extra = max(0, url.count(")") - url.count("("))
         trim = min(extra, len(url) - len(url.rstrip(")")))
         if trim:
             url = url[:-trim]
-        if _allowed(url):
-            if re.search(r"__|[`*~|\[\]]", url):
-                url = f"<{url}>"
-            parts.extend((escape(chunk[start : match.start()]), url))
+        normalized = _normalize_link(url)
+        if normalized is not None:
+            yield False, text[start : match.start()]
+            yield True, normalized
             start = match.end() - trim
-    parts.append(escape(chunk[start:]))
+    yield False, text[start:]
+
+
+def _discord_text(chunk: str) -> str:
+    parts = []
+    for is_url, text in _discord_segments(chunk):
+        if not is_url:
+            text = re.sub(r"([\\`*_~|<>#\[\]()\-+.])", r"\\\1", text)
+        elif re.search(r"__|[`*~|\[\]]", text):
+            text = f"<{text}>"
+        parts.append(text)
     return "".join(parts)
 
 
@@ -244,47 +251,90 @@ def _slack_list(node, indent=0):
     return blocks
 
 
-def _slack_native(root):
-    elements = []
-    pending = []
-    for node in root.children:
-        if node.kind in ("p", "h1", "h2", "h3", "h4", "h5", "h6"):
-            pending.append(node)
-            continue
-        if pending:
-            section = _slack_section(Node("document", pending))
-            if section["elements"]:
-                elements.append(section)
-            pending = []
-        if node.kind in ("ul", "ol"):
-            blocks = _slack_list(node)
-            if blocks is None:
-                return None
-            elements.extend(blocks)
-        elif node.kind == "blockquote" and all(
-            child.kind == "p" for child in node.children
-        ):
-            section = _slack_section(node, "rich_text_quote")
-            if not section["elements"]:
-                return None
-            elements.append(section)
-        elif node.kind == "pre":
-            text, _, _ = _flatten(node)
-            if not text:
-                return None
-            elements.append(
-                {
-                    "type": "rich_text_preformatted",
-                    "elements": [{"type": "text", "text": text}],
-                }
-            )
-        else:
-            return None
+_SLACK_LIMIT = 3000
+
+
+def _list_slice(node: Node, start: int, end: int) -> Node:
+    return Node(
+        node.kind,
+        node.children[start:end],
+        start=(node.start + start if node.kind == "ol" else None),
+    )
+
+
+def _slack_list_slices(node: Node):
+    """Keep list items together and preserve their original ordered offsets."""
+    first = size = 0
+    for i in range(len(node.children)):
+        single = _list_slice(node, i, i + 1)
+        text, _, _ = _flatten(single)
+        units = _units(text)
+        if i > first and size + 1 + units > _SLACK_LIMIT:
+            yield _list_slice(node, first, i)
+            first = i
+            size = 0
+        size += units + (1 if i > first else 0)
+    if first < len(node.children):
+        yield _list_slice(node, first, len(node.children))
+
+
+def _slack_parts(node: Node, run, warnings: list[str]):
+    text, spans, kinds = run
+    size = _units(text)
+    if not size:
+        if kinds.intersection({"ol", "ul", "blockquote", "pre"}):
+            warnings.append("FORMAT_AS_TEXT")
+        return
+    kind = "rich_text_section"
+    if node.kind in ("ul", "ol"):
+        native = _slack_list(node) if size <= _SLACK_LIMIT else None
+        if native is not None:
+            yield size, native
+            return
+        warnings.append("FORMAT_AS_TEXT")
+    elif node.kind == "blockquote" and all(c.kind == "p" for c in node.children):
+        kind = "rich_text_quote"
+    elif node.kind == "pre":
+        kind = "rich_text_preformatted"
+        spans = []
+    elif node.kind == "hr" or kinds.intersection({"ul", "ol", "blockquote", "pre"}):
+        warnings.append("FORMAT_AS_TEXT")
+    chunks = ((0, text),) if size <= _SLACK_LIMIT else _chunks(text, _SLACK_LIMIT)
+    for offset, chunk in chunks:
+        yield (
+            _units(chunk),
+            [{"type": kind, "elements": _slack_elements(chunk, offset, spans)}],
+        )
+
+
+def _slack_messages(root: Node, warnings: list[str]):
+    bodies, pending = [], []
+    size = 0
+    for block in root.children:
+        block_run = _flatten(block)
+        oversized = _units(block_run[0]) > _SLACK_LIMIT
+        if oversized and pending:
+            bodies.append(_slack_body(pending))
+            size, pending = 0, []
+        slices = (
+            _slack_list_slices(block)
+            if oversized and block.kind in ("ul", "ol")
+            else (block,)
+        )
+        for node in slices:
+            run = block_run if node is block else _flatten(node)
+            for units, elements in _slack_parts(node, run, warnings):
+                if oversized:
+                    bodies.append(_slack_body(elements))
+                    continue
+                if pending and size + 2 + units > _SLACK_LIMIT:
+                    bodies.append(_slack_body(pending))
+                    size, pending = 0, []
+                size += units + (2 if pending else 0)
+                pending.extend(elements)
     if pending:
-        section = _slack_section(Node("document", pending))
-        if section["elements"]:
-            elements.append(section)
-    return elements
+        bodies.append(_slack_body(pending))
+    return bodies
 
 
 @overload
@@ -430,19 +480,16 @@ def to_messages(
     warnings = list(doc.warnings)
     if "table" in kinds:
         warnings.append("TABLE_AS_ROWS")
-    structured_slack = target == "slack" and bool(
-        kinds.intersection({"ul", "ol", "blockquote", "pre"})
-    )
-    if structured_slack and not _blank(text) and _units(text) <= 3000:
-        elements = _slack_native(doc.root)
-        if elements:
-            if warnings and strict:
-                raise ConversionError("LOSS")
-            return Batch([_slack_body(elements)], _diagnostics(warnings))
-    if (
-        structured_slack
-        or kinds.intersection({"nested_list", "blockquote"})
-        or (target == "discord" and spans)
+    if target == "slack":
+        messages = _slack_messages(doc.root, warnings)
+        if _blank(text):
+            messages = []
+            warnings.append("EMPTY_MESSAGE")
+        if warnings and strict:
+            raise ConversionError("LOSS")
+        return Batch(messages, _diagnostics(warnings))
+    if kinds.intersection({"nested_list", "blockquote"}) or (
+        target == "discord" and spans
     ):
         warnings.append("FORMAT_AS_TEXT")
     if target == "discord":
@@ -451,6 +498,11 @@ def to_messages(
             policy="compact" if policy == "compact" else "readable",
             max_input_length=max_input_length,
         ).text
+        # IDNA can expand a short Unicode host beyond the provider's limit.
+        # Measure and split the canonical representation before escaping it.
+        text = "".join(segment for _, segment in _discord_segments(text))
+        if _units(text) > 262144:
+            raise ConversionError("LIMIT", "Discord text exceeds 262144 UTF-16 units.")
     if _blank(text):
         warnings.append("EMPTY_MESSAGE")
     if target == "telegram":
@@ -484,9 +536,7 @@ def to_messages(
         raise ConversionError("LOSS")
     messages = []
     if not _blank(text):
-        for start, chunk in _chunks(
-            text, {"telegram": 4096, "slack": 3000, "discord": 1000}[target]
-        ):
+        for start, chunk in _chunks(text, {"telegram": 4096, "discord": 1000}[target]):
             if target == "telegram":
                 entities = []
                 for e in spans:
@@ -502,11 +552,6 @@ def to_messages(
                         "A Telegram chunk is blank or contains more than 100 entities.",
                     )
                 messages.append({"text": chunk, "entities": entities})
-            elif target == "slack":
-                elements = _slack_elements(chunk, start, spans)
-                messages.append(
-                    _slack_body([{"type": "rich_text_section", "elements": elements}])
-                )
             else:
                 content = _discord_text(chunk)
                 messages.append({"content": content, "allowed_mentions": {"parse": []}})

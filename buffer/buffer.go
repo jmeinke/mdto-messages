@@ -22,12 +22,17 @@ func (b *DraftBuffer) Append(chunk []byte) error {
 }
 
 // Finish converts all buffered bytes and closes the buffer.
-func (b *DraftBuffer) Finish(target mdto.Target, options ...mdto.Options) (mdto.Result, error) {
+func (b *DraftBuffer) Finish(target mdto.Target) (mdto.Result, error) {
+	return b.FinishWith(target, mdto.Options{})
+}
+
+// FinishWith converts and closes the buffer using the supplied options.
+func (b *DraftBuffer) FinishWith(target mdto.Target, options mdto.Options) (mdto.Result, error) {
 	if b.closed {
 		return mdto.Result{}, mdto.ErrInvalidInput
 	}
 	b.closed = true
 	data := string(b.data)
 	b.data = nil
-	return mdto.Convert(data, target, options...)
+	return mdto.ConvertWith(data, target, options)
 }

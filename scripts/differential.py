@@ -28,6 +28,16 @@ inputs += [
     "> raw\n>\n> tail",
     "## Title\n\nIntro\n\n- a",
 ]
+inputs += [
+    "- a\n- b\n\n| a | b |\n|---|---|\n| 1 | 2 |",
+    "- a\n- b\n\n" + "x" * 4000,
+    "> **" + "😀" * 1600 + "**", "```\n" + "z" * 3100 + "\n```",
+    "3. " + "a" * 1800 + "\n4. " + "b" * 1800,
+    "- " + "z" * 3020 + "\n- next",
+    "2*3*4 and 10*20*30", "2*three*4 and *3*",
+    "<https://müller.de>", "<https://aа.de>", "[x](https://xn--mller-kva.de)",
+]
+inputs.append(" ".join(["[x](https://" + ".".join(["é"] * 21) + ")"] * 15))
 data=json.dumps(inputs)
 def run(cmd,cwd):
     return json.loads(subprocess.run(cmd,input=data,text=True,capture_output=True,check=True,cwd=cwd).stdout)

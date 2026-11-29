@@ -30,8 +30,13 @@ type Document struct {
 }
 
 // ParseDocument returns a provider-independent tree and its warning codes.
-func ParseDocument(input string, options ...Options) (Document, error) {
-	value, r, err := renderDocument(input, HTML, options...)
+func ParseDocument(input string) (Document, error) {
+	return ParseDocumentWith(input, Options{})
+}
+
+// ParseDocumentWith parses the input using the supplied options.
+func ParseDocumentWith(input string, options Options) (Document, error) {
+	value, r, err := renderDocument(input, HTML, options)
 	if err != nil {
 		return Document{}, err
 	}
@@ -220,9 +225,15 @@ func split(text string, limit int) []chunk {
 
 var discordURL = regexp.MustCompile(`[Hh][Tt][Tt][Pp][Ss]?://[^[:space:]\p{Z}\x{0085}\x{FEFF}<>]+`)
 
-func discordContent(text string) string {
+// discordContent normalizes URL destinations in both passes. Escaping is only
+// applied to each outgoing chunk, after sizing the canonical URLs.
+func discordContent(text string, escapeMarkdown bool) string {
 	var b strings.Builder
 	escape := func(part string) {
+		if !escapeMarkdown {
+			b.WriteString(part)
+			return
+		}
 		for _, r := range part {
 			if strings.ContainsRune("\\`*_~|<>#[]()-+.", r) {
 				b.WriteByte('\\')
@@ -238,16 +249,18 @@ func discordContent(text string) string {
 			href = href[:len(href)-1]
 			excess--
 		}
+		end := loc[0] + len(href)
+		href = normalizeDestination(href)
 		if !allowedDestination(href) {
 			continue
 		}
 		escape(text[start:loc[0]])
-		if strings.ContainsAny(href, "*~|`[]") || strings.Contains(href, "__") {
+		if escapeMarkdown && (strings.ContainsAny(href, "*~|`[]") || strings.Contains(href, "__")) {
 			b.WriteString("<" + href + ">")
 		} else {
 			b.WriteString(href)
 		}
-		start = loc[0] + len(href)
+		start = end
 	}
 	escape(text[start:])
 	return b.String()
@@ -258,7 +271,7 @@ func blankMessage(text string) bool {
 }
 
 func singleMessage(input string, target Target, opts Options) (Batch, error) {
-	draft, e := Convert(input, target, opts)
+	draft, e := ConvertWith(input, target, opts)
 	if e != nil {
 		return Batch{}, e
 	}
@@ -320,8 +333,13 @@ func singleMessage(input string, target Target, opts Options) (Batch, error) {
 }
 
 // ToMessages builds provider-specific API bodies for target.
-func ToMessages(input string, target Target, options ...Options) (Batch, error) {
-	opts, err := oneOptions(options)
+func ToMessages(input string, target Target) (Batch, error) {
+	return ToMessagesWith(input, target, Options{})
+}
+
+// ToMessagesWith builds provider-specific bodies using the supplied options.
+func ToMessagesWith(input string, target Target, options Options) (Batch, error) {
+	opts, err := options.validated()
 	if err != nil {
 		return Batch{}, err
 	}
@@ -335,7 +353,7 @@ func ToMessages(input string, target Target, options ...Options) (Batch, error) 
 	if !ok {
 		return Batch{}, fmt.Errorf("%w %q: expected whatsapp, google-chat, slack, telegram, discord, threema, viber or teams", ErrUnknownTarget, target)
 	}
-	doc, e := ParseDocument(input, opts)
+	doc, e := ParseDocumentWith(input, opts)
 	if e != nil {
 		return Batch{}, e
 	}
@@ -343,6 +361,9 @@ func ToMessages(input string, target Target, options ...Options) (Batch, error) 
 	s.visit(doc.Root, false)
 	if s.err != nil {
 		return Batch{}, s.err
+	}
+	if target == Slack {
+		return slackMessages(doc, &s, opts.Policy)
 	}
 	sort.SliceStable(s.entities, func(i, j int) bool {
 		a, b := s.entities[i], s.entities[j]
@@ -360,20 +381,12 @@ func ToMessages(input string, target Target, options ...Options) (Batch, error) 
 		}
 	}
 	s.entities = unique
-	nativeSlack := target == Slack && s.hasSlackStructure
-	if nativeSlack {
-		if s.length <= limit && !blankMessage(s.out.String()) {
-			if blocks, ok := structuredSlack(doc.Root); ok {
-				return Batch{[]MessageBody{SlackBody{[]SlackBlock{{"rich_text", blocks}}}}, notices(doc.Warnings)}, nil
-			}
-		}
-	}
 	warnings := doc.Warnings
 	text := s.out.String()
 	if s.table {
 		warnings = append(warnings, "TABLE_AS_ROWS")
 	}
-	if nativeSlack || s.flattenedStructure || target == "discord" && len(s.entities) > 0 {
+	if s.flattenedStructure || target == "discord" && len(s.entities) > 0 {
 		warnings = append(warnings, "FORMAT_AS_TEXT")
 	}
 	if target == "discord" {
@@ -381,11 +394,14 @@ func ToMessages(input string, target Target, options ...Options) (Batch, error) 
 		if plainOptions.Policy == Strict {
 			plainOptions.Policy = Readable
 		}
-		plain, e := Convert(input, Plaintext, plainOptions)
+		plain, e := ConvertWith(input, Plaintext, plainOptions)
 		if e != nil {
 			return Batch{}, e
 		}
-		text = plain.Text
+		text = discordContent(plain.Text, false)
+		if units(text) > 262144 {
+			return Batch{}, ErrLimit
+		}
 	}
 	if blankMessage(text) {
 		warnings = append(warnings, "EMPTY_MESSAGE")
@@ -451,11 +467,8 @@ func ToMessages(input string, target Target, options ...Options) (Batch, error) 
 				return Batch{}, ErrLimit
 			}
 			out.Messages = append(out.Messages, TelegramBody{c.text, spans})
-		case "slack":
-			elements := slackInline(c, s.entities)
-			out.Messages = append(out.Messages, SlackBody{[]SlackBlock{{"rich_text", []SlackElement{{Type: "rich_text_section", Elements: elements}}}}})
 		case "discord":
-			out.Messages = append(out.Messages, DiscordBody{discordContent(c.text), AllowedMentions{[]string{}}})
+			out.Messages = append(out.Messages, DiscordBody{discordContent(c.text, true), AllowedMentions{[]string{}}})
 		}
 	}
 	return out, nil

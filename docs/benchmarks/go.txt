@@ -2,11 +2,65 @@ goos: darwin
 goarch: arm64
 pkg: github.com/jmeinke/mdto-messages
 cpu: Apple M5 Max
-BenchmarkConvert/small-18         	       3	     17667 ns/op	   1.08 MB/s	   38114 B/op	     254 allocs/op
-BenchmarkConvert/medium-18        	       3	    358764 ns/op	  12.93 MB/s	  471578 B/op	    6649 allocs/op
-BenchmarkConvert/large-18         	       3	   1866250 ns/op	  14.12 MB/s	 2735674 B/op	   41920 allocs/op
-BenchmarkConvert/unicode-18       	       3	    459930 ns/op	  19.13 MB/s	  711784 B/op	   10253 allocs/op
-BenchmarkConvert/nested-18        	       3	    169125 ns/op	   9.05 MB/s	  258549 B/op	    3882 allocs/op
-BenchmarkConvert/wide-table-18    	       3	    202222 ns/op	  10.19 MB/s	  389098 B/op	    6718 allocs/op
+BenchmarkConvert/small-18         	  295525	      6848 ns/op	   2.77 MB/s	   25265 B/op	     252 allocs/op
+BenchmarkConvert/small-18         	  402103	      6669 ns/op	   2.85 MB/s	   25269 B/op	     252 allocs/op
+BenchmarkConvert/small-18         	  345620	      6149 ns/op	   3.09 MB/s	   25295 B/op	     252 allocs/op
+BenchmarkConvert/small-18         	  423676	      6222 ns/op	   3.05 MB/s	   25300 B/op	     252 allocs/op
+BenchmarkConvert/small-18         	  392007	      5865 ns/op	   3.24 MB/s	   25307 B/op	     252 allocs/op
+BenchmarkConvert/small-18         	  419107	      6139 ns/op	   3.10 MB/s	   25290 B/op	     252 allocs/op
+BenchmarkConvert/small-18         	  400645	      5785 ns/op	   3.28 MB/s	   25315 B/op	     252 allocs/op
+BenchmarkConvert/small-18         	  425316	      5887 ns/op	   3.23 MB/s	   25299 B/op	     252 allocs/op
+BenchmarkConvert/small-18         	  383708	      5790 ns/op	   3.28 MB/s	   25303 B/op	     252 allocs/op
+BenchmarkConvert/small-18         	  421882	      5950 ns/op	   3.19 MB/s	   25300 B/op	     252 allocs/op
+BenchmarkConvert/medium-18        	    8910	    268357 ns/op	  17.29 MB/s	  464704 B/op	    6646 allocs/op
+BenchmarkConvert/medium-18        	    8926	    280407 ns/op	  16.55 MB/s	  465693 B/op	    6646 allocs/op
+BenchmarkConvert/medium-18        	    9038	    257660 ns/op	  18.01 MB/s	  464630 B/op	    6646 allocs/op
+BenchmarkConvert/medium-18        	    8044	    274688 ns/op	  16.89 MB/s	  465164 B/op	    6646 allocs/op
+BenchmarkConvert/medium-18        	    8998	    261305 ns/op	  17.76 MB/s	  464571 B/op	    6646 allocs/op
+BenchmarkConvert/medium-18        	    9483	    263716 ns/op	  17.59 MB/s	  464964 B/op	    6646 allocs/op
+BenchmarkConvert/medium-18        	    8446	    262580 ns/op	  17.67 MB/s	  464875 B/op	    6646 allocs/op
+BenchmarkConvert/medium-18        	    9127	    270488 ns/op	  17.15 MB/s	  465111 B/op	    6646 allocs/op
+BenchmarkConvert/medium-18        	    8127	    267930 ns/op	  17.32 MB/s	  464873 B/op	    6646 allocs/op
+BenchmarkConvert/medium-18        	    8980	    255345 ns/op	  18.17 MB/s	  464584 B/op	    6646 allocs/op
+BenchmarkConvert/large-18         	    1653	   1484932 ns/op	  17.74 MB/s	 2744265 B/op	   41921 allocs/op
+BenchmarkConvert/large-18         	    1689	   1436112 ns/op	  18.35 MB/s	 2745316 B/op	   41921 allocs/op
+BenchmarkConvert/large-18         	    1548	   1478142 ns/op	  17.83 MB/s	 2745695 B/op	   41921 allocs/op
+BenchmarkConvert/large-18         	    1705	   1427966 ns/op	  18.45 MB/s	 2744569 B/op	   41921 allocs/op
+BenchmarkConvert/large-18         	    1555	   1475920 ns/op	  17.85 MB/s	 2745131 B/op	   41921 allocs/op
+BenchmarkConvert/large-18         	    1495	   1448812 ns/op	  18.19 MB/s	 2745449 B/op	   41921 allocs/op
+BenchmarkConvert/large-18         	    1671	   1487816 ns/op	  17.71 MB/s	 2745787 B/op	   41921 allocs/op
+BenchmarkConvert/large-18         	    1747	   1470121 ns/op	  17.92 MB/s	 2745048 B/op	   41921 allocs/op
+BenchmarkConvert/large-18         	    1542	   1476433 ns/op	  17.85 MB/s	 2744991 B/op	   41921 allocs/op
+BenchmarkConvert/large-18         	    1633	   1472509 ns/op	  17.89 MB/s	 2744681 B/op	   41921 allocs/op
+BenchmarkConvert/unicode-18       	    5589	    397480 ns/op	  22.14 MB/s	  708917 B/op	   10252 allocs/op
+BenchmarkConvert/unicode-18       	    6308	    389704 ns/op	  22.58 MB/s	  708721 B/op	   10252 allocs/op
+BenchmarkConvert/unicode-18       	    5991	    410704 ns/op	  21.43 MB/s	  709750 B/op	   10252 allocs/op
+BenchmarkConvert/unicode-18       	    6314	    396541 ns/op	  22.19 MB/s	  709147 B/op	   10252 allocs/op
+BenchmarkConvert/unicode-18       	    5700	    398570 ns/op	  22.08 MB/s	  709368 B/op	   10252 allocs/op
+BenchmarkConvert/unicode-18       	    6386	    388806 ns/op	  22.63 MB/s	  708572 B/op	   10252 allocs/op
+BenchmarkConvert/unicode-18       	    6027	    403697 ns/op	  21.80 MB/s	  709333 B/op	   10252 allocs/op
+BenchmarkConvert/unicode-18       	    6116	    404881 ns/op	  21.73 MB/s	  709176 B/op	   10252 allocs/op
+BenchmarkConvert/unicode-18       	    5964	    408249 ns/op	  21.56 MB/s	  709062 B/op	   10252 allocs/op
+BenchmarkConvert/unicode-18       	    6253	    389469 ns/op	  22.59 MB/s	  708204 B/op	   10252 allocs/op
+BenchmarkConvert/nested-18        	   16929	    133954 ns/op	  11.42 MB/s	  250214 B/op	    3880 allocs/op
+BenchmarkConvert/nested-18        	   17464	    138585 ns/op	  11.04 MB/s	  250430 B/op	    3880 allocs/op
+BenchmarkConvert/nested-18        	   17389	    139525 ns/op	  10.97 MB/s	  250458 B/op	    3880 allocs/op
+BenchmarkConvert/nested-18        	   17958	    135992 ns/op	  11.25 MB/s	  250393 B/op	    3880 allocs/op
+BenchmarkConvert/nested-18        	   16740	    134115 ns/op	  11.41 MB/s	  250563 B/op	    3880 allocs/op
+BenchmarkConvert/nested-18        	   17599	    140976 ns/op	  10.85 MB/s	  250401 B/op	    3880 allocs/op
+BenchmarkConvert/nested-18        	   17576	    140657 ns/op	  10.88 MB/s	  250464 B/op	    3880 allocs/op
+BenchmarkConvert/nested-18        	   17538	    137502 ns/op	  11.13 MB/s	  250488 B/op	    3880 allocs/op
+BenchmarkConvert/nested-18        	   17001	    135139 ns/op	  11.32 MB/s	  250465 B/op	    3880 allocs/op
+BenchmarkConvert/nested-18        	   17065	    141954 ns/op	  10.78 MB/s	  250397 B/op	    3880 allocs/op
+BenchmarkConvert/wide-table-18    	   13198	    187002 ns/op	  11.02 MB/s	  388593 B/op	    6717 allocs/op
+BenchmarkConvert/wide-table-18    	   13184	    186711 ns/op	  11.03 MB/s	  388593 B/op	    6717 allocs/op
+BenchmarkConvert/wide-table-18    	   12546	    191866 ns/op	  10.74 MB/s	  388591 B/op	    6717 allocs/op
+BenchmarkConvert/wide-table-18    	   13002	    183266 ns/op	  11.24 MB/s	  388591 B/op	    6717 allocs/op
+BenchmarkConvert/wide-table-18    	   12729	    181141 ns/op	  11.37 MB/s	  388595 B/op	    6717 allocs/op
+BenchmarkConvert/wide-table-18    	   12721	    183231 ns/op	  11.24 MB/s	  388593 B/op	    6717 allocs/op
+BenchmarkConvert/wide-table-18    	   12796	    187604 ns/op	  10.98 MB/s	  388594 B/op	    6717 allocs/op
+BenchmarkConvert/wide-table-18    	   13155	    189339 ns/op	  10.88 MB/s	  388592 B/op	    6717 allocs/op
+BenchmarkConvert/wide-table-18    	   13190	    188287 ns/op	  10.94 MB/s	  388590 B/op	    6717 allocs/op
+BenchmarkConvert/wide-table-18    	   10000	    205500 ns/op	  10.02 MB/s	  388592 B/op	    6717 allocs/op
 PASS
-ok  	github.com/jmeinke/mdto-messages	0.297s
+ok  	github.com/jmeinke/mdto-messages	176.861s

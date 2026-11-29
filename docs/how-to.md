@@ -4,15 +4,9 @@
 
 Build the content first so the library can calculate UTF-16 entity offsets and split a long response. Send the returned bodies in order using your bot client. Supply the chat ID in your application.
 
-```python
-from mdto_messages import to_messages
+Choose the example for your SDK. [aiogram](../examples/python/aiogram_send.py) validates each entity with its Pydantic model. [python-telegram-bot](../examples/python/ptb_send.py) converts entity dictionaries into `MessageEntity` objects with `MessageEntity.de_list`. Both examples pass the resulting entities explicitly, leave parse mode unset, and send each body in order.
 
-batch = to_messages("😀 **Ready**", "telegram")
-for body in batch.messages:
-    await bot.send_message(chat_id=chat_id, **body)
-```
-
-The resulting entity has offset 3 and length 5. A supplementary Unicode character occupies two UTF-16 units. Use the returned entities directly and leave parse mode unset.
+For `😀 **Ready**`, the bold entity starts at UTF-16 offset 3 and has length 5. The [offline tests](../examples/python/test_telegram_examples.py) exercise the SDK adapters without bot credentials.
 
 ## Post a Slack reply
 
@@ -25,7 +19,7 @@ for (const body of batch.messages) {
 }
 ```
 
-Choose a meaningful plain-text fallback for notifications and screen readers. The SDK client, channel selection and retry handling belong to the caller.
+The [complete Node example](../examples/slack/send.ts) uses Slack’s WebClient. Its [offline transport check](../examples/slack/check.mjs) verifies the serialized request bodies. Choose a meaningful plain-text fallback for notifications and screen readers. The SDK client, channel selection and retry handling belong to the caller.
 
 ## Create a multipart email
 

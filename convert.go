@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/net/idna"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -126,19 +127,42 @@ func normalizeDestination(href string) string {
 	return scheme + "://" + ascii + rest[len(host):]
 }
 
-func (r *renderer) link(label fragment, href string) (fragment, error) {
-	href = normalizeDestination(href)
+// Keep an authored Latin-script host readable without displaying lookalike
+// characters from other scripts. Preserve the scheme, port and path verbatim.
+func displayDestination(authored, ascii string) string {
+	if authored == ascii {
+		return ascii
+	}
+	scheme, rest, _ := strings.Cut(authored, "://")
+	host, _, _ := strings.Cut(rest, ":")
+	if end := strings.IndexAny(host, "/?#"); end >= 0 {
+		host = host[:end]
+	}
+	display := norm.NFC.String(host)
+	for _, r := range display {
+		basic := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '-'
+		latin := (r >= 0x00C0 && r <= 0x024F || r >= 0x1E00 && r <= 0x1EFF) && unicode.IsLetter(r)
+		if !basic && !latin {
+			return ascii
+		}
+	}
+	return scheme + "://" + display + rest[len(host):]
+}
+
+func (r *renderer) link(label fragment, authored string) (fragment, error) {
+	href := normalizeDestination(authored)
 	if !allowedDestination(href) {
 		return label, r.warn("LINK_OMITTED")
 	}
 	if containsLink(label.nodes) {
 		label = literal(label.text)
 	}
-	if label.text == "" {
-		label = literal(href)
+	display := displayDestination(authored, href)
+	if label.text == "" || label.text == authored && display != authored {
+		label = literal(display)
 	}
-	if label.text != href {
-		label.text += " (" + href + ")"
+	if label.text != display {
+		label.text += " (" + display + ")"
 	}
 	return element(&Node{Kind: "a", URL: href}, label), nil
 }
@@ -364,6 +388,17 @@ func (r *renderer) renderContainer(n ast.Node, depth int) (fragment, error) {
 		}
 		return r.styled("h"+strconv.Itoa(t.Level), delimiter, p, !r.rich)
 	case *ast.Emphasis:
+		if r.target == WhatsApp && t.Level == 1 && t.ChildCount() == 1 {
+			if digit, ok := t.FirstChild().(*ast.Text); ok {
+				start, stop := digit.Segment.Start, digit.Segment.Stop
+				if start >= 2 && stop+1 < len(r.source) &&
+					r.source[start-1] == '*' && r.source[stop] == '*' &&
+					isDigit(r.source[start-2]) && isDigit(r.source[stop+1]) &&
+					strings.Trim(p.text, "0123456789") == "" {
+					return literal("*" + p.text + "*"), nil
+				}
+			}
+		}
 		if t.Level == 2 {
 			return r.styled("strong", r.marker, p, !r.rich && r.marker == "")
 		}
@@ -392,6 +427,8 @@ func (r *renderer) renderContainer(n ast.Node, depth int) (fragment, error) {
 		return p, r.warn("UNSUPPORTED_LITERAL")
 	}
 }
+
+func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
 func (r *renderer) styled(tag, delimiter string, p fragment, loss bool) (fragment, error) {
 	p = wrap(tag, p)
@@ -456,8 +493,8 @@ func (preserveSourceNotes) Transform(doc *ast.Document, _ gmtext.Reader, _ gmpar
 	})
 }
 
-func renderDocument(markdown string, target Target, options ...Options) (fragment, *renderer, error) {
-	opts, err := oneOptions(options)
+func renderDocument(markdown string, target Target, options Options) (fragment, *renderer, error) {
+	opts, err := options.validated()
 	if err != nil {
 		return fragment{}, nil, err
 	}
@@ -499,9 +536,14 @@ func renderDocument(markdown string, target Target, options ...Options) (fragmen
 	return value, &r, nil
 }
 
-// Convert renders a Markdown draft for target using an optional policy and input limit.
-func Convert(markdown string, target Target, options ...Options) (Result, error) {
-	value, r, err := renderDocument(markdown, target, options...)
+// Convert renders a Markdown draft for target using the default options.
+func Convert(markdown string, target Target) (Result, error) {
+	return ConvertWith(markdown, target, Options{})
+}
+
+// ConvertWith renders a Markdown draft for target using the supplied options.
+func ConvertWith(markdown string, target Target, options Options) (Result, error) {
+	value, r, err := renderDocument(markdown, target, options)
 	if err != nil {
 		return Result{}, err
 	}

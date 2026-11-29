@@ -141,7 +141,7 @@ func TestProfiles(t *testing.T) {
 	}
 	for _, f := range fs {
 		t.Run(f.Name, func(t *testing.T) {
-			r, e := Convert(f.Input, Target(f.Target), Options{Policy: Policy(f.Policy)})
+			r, e := ConvertWith(f.Input, Target(f.Target), Options{Policy: Policy(f.Policy)})
 			if f.Error != "" {
 				if !errors.Is(e, map[string]error{"LOSS": ErrLoss, "UNKNOWN_TARGET": ErrUnknownTarget}[f.Error]) {
 					t.Fatalf("expected %s, got %v", f.Error, e)
@@ -273,7 +273,7 @@ func TestReviewStructureAndInputNormalization(t *testing.T) {
 			if err != nil || !slices.Equal(codes(b.Diagnostics), []string{"FORMAT_AS_TEXT"}) {
 				t.Errorf("%s %q: warnings %q, %v", target, md, codes(b.Diagnostics), err)
 			}
-			if _, err := ToMessages(md, Target(target), Options{Policy: Strict}); !errors.Is(err, ErrLoss) {
+			if _, err := ToMessagesWith(md, Target(target), Options{Policy: Strict}); !errors.Is(err, ErrLoss) {
 				t.Errorf("%s %q strict: %v", target, md, err)
 			}
 		}
@@ -330,7 +330,7 @@ func TestReviewedOutput(t *testing.T) {
 			t.Errorf("unexpected rendering for %q: %+v, %v", test.input, b, err)
 		}
 	}
-	draft, err := Convert("Ref[^a].\n\n[^a]: one\n\n    - two", Plaintext, Options{Policy: Compact})
+	draft, err := ConvertWith("Ref[^a].\n\n[^a]: one\n\n    - two", Plaintext, Options{Policy: Compact})
 	if err != nil || draft.Text != "Ref[1].\n[1] one\n- two" {
 		t.Errorf("footnote ends in invisible backlink: %q, %v", draft.Text, err)
 	}
@@ -354,7 +354,7 @@ func TestReviewedOutput(t *testing.T) {
 
 func TestPublicOptionsAndErrors(t *testing.T) {
 	text := strings.Repeat("x", 64000)
-	if got, err := Convert(text, Plaintext, Options{MaxInputLength: 64000}); err != nil || got.Text != text {
+	if got, err := ConvertWith(text, Plaintext, Options{MaxInputLength: 64000}); err != nil || got.Text != text {
 		t.Fatalf("expanded input budget: %v", err)
 	}
 	for _, tc := range []struct {
@@ -363,13 +363,12 @@ func TestPublicOptionsAndErrors(t *testing.T) {
 		want error
 	}{
 		{"default budget", func() error { _, e := Convert(text, Plaintext); return e }, ErrLimit},
-		{"UTF-16 budget", func() error { _, e := Convert("😀", WhatsApp, Options{MaxInputLength: 1}); return e }, ErrLimit},
-		{"maximum budget", func() error { _, e := ToMessages("a", Slack, Options{MaxInputLength: 131073}); return e }, ErrInvalidInput},
-		{"strict", func() error { _, e := Convert("**a**", Plaintext, Options{Policy: Strict}); return e }, ErrLoss},
+		{"UTF-16 budget", func() error { _, e := ConvertWith("😀", WhatsApp, Options{MaxInputLength: 1}); return e }, ErrLimit},
+		{"maximum budget", func() error { _, e := ToMessagesWith("a", Slack, Options{MaxInputLength: 131073}); return e }, ErrInvalidInput},
+		{"strict", func() error { _, e := ConvertWith("**a**", Plaintext, Options{Policy: Strict}); return e }, ErrLoss},
 		{"unknown draft", func() error { _, e := Convert("a", "other"); return e }, ErrUnknownTarget},
 		{"unknown API", func() error { _, e := ToMessages("a", Email); return e }, ErrUnknownTarget},
-		{"two options", func() error { _, e := ToMessages("a", Telegram, Options{}, Options{}); return e }, ErrInvalidInput},
-		{"unknown policy", func() error { _, e := Convert("a", Plaintext, Options{Policy: "other"}); return e }, ErrInvalidInput},
+		{"unknown policy", func() error { _, e := ConvertWith("a", Plaintext, Options{Policy: "other"}); return e }, ErrInvalidInput},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := tc.run(); !errors.Is(err, tc.want) {
@@ -403,7 +402,7 @@ func TestInternationalDestination(t *testing.T) {
 
 func TestSlackNativeStructures(t *testing.T) {
 	input := "3. first\n   - child\n4. last\n\n> **quote**\n\n```\ncode\n```"
-	got, err := ToMessages(input, Slack, Options{Policy: Strict})
+	got, err := ToMessagesWith(input, Slack, Options{Policy: Strict})
 	if err != nil || len(got.Messages) != 1 {
 		t.Fatalf("native output: %+v %v", got, err)
 	}
@@ -411,7 +410,7 @@ func TestSlackNativeStructures(t *testing.T) {
 	if len(blocks) != 5 || blocks[0].Offset != 2 || blocks[1].Indent != 1 || blocks[2].Offset != 3 || blocks[3].Type != "rich_text_quote" || blocks[4].Type != "rich_text_preformatted" || blocks[4].Elements[0].Style != nil {
 		t.Fatalf("unexpected Slack blocks %+v", blocks)
 	}
-	if _, err := ToMessages("> "+strings.Repeat("a", 3001), Slack, Options{Policy: Strict}); !errors.Is(err, ErrLoss) {
+	if got, err := ToMessagesWith("> "+strings.Repeat("a", 3001), Slack, Options{Policy: Strict}); err != nil || len(got.Messages) != 2 {
 		t.Fatalf("oversized quote: %v", err)
 	}
 }
@@ -419,7 +418,7 @@ func TestSlackNativeStructures(t *testing.T) {
 func TestSemanticNodesAndHTMLBudgetMatch(t *testing.T) {
 	input := "2. A &amp; B\n3. [docs](https://example.org/?a=1&b=2)\n\n> one  \ntwo\n\n---\n\n| X | Y |\n|---|---|\n| 😀 | `<` |"
 	for _, target := range []Target{HTML, Slack, Plaintext} {
-		value, _, err := renderDocument(input, target)
+		value, _, err := renderDocument(input, target, Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -436,5 +435,96 @@ func TestSemanticNodesAndHTMLBudgetMatch(t *testing.T) {
 	list := doc.Root.Children[0]
 	if list.Kind != "ol" || list.Start == nil || *list.Start != 2 || *list.Children[0].Children[0].Text != "A & B" || list.Children[1].Children[0].URL != "https://example.org/?a=1&b=2" {
 		t.Fatalf("unexpected ordered list: %#v", list)
+	}
+}
+
+func TestSlackMixedBlocksAndLongMessages(t *testing.T) {
+	batch, err := ToMessages("- a\n- b\n\n| x | y |\n|---|---|\n| 1 | 2 |", Slack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocks := batch.Messages[0].(SlackBody).Blocks[0].Elements
+	if len(blocks) != 2 || blocks[0].Type != "rich_text_list" || blocks[1].Type != "rich_text_section" || !slices.Equal(codes(batch.Diagnostics), []string{"TABLE_AS_ROWS"}) {
+		t.Fatalf("mixed list/table: %+v %+v", blocks, batch.Diagnostics)
+	}
+	batch, err = ToMessagesWith("- a\n- b\n\n"+strings.Repeat("😀", 2000), Slack, Options{Policy: Strict})
+	if err != nil || len(batch.Messages) != 3 || batch.Messages[0].(SlackBody).Blocks[0].Elements[0].Type != "rich_text_list" {
+		t.Fatalf("long mixed draft: %v %+v", err, batch.Diagnostics)
+	}
+}
+
+func TestReadableIDNAndNumericEmphasis(t *testing.T) {
+	for _, tc := range []struct {
+		md     string
+		target Target
+		want   string
+	}{
+		{"[Müller](https://müller.de)", Plaintext, "Müller (https://müller.de)"},
+		{"[Mixed](https://рay.de)", Plaintext, "Mixed (https://xn--ay-kmc.de)"},
+		{"2*3*4", WhatsApp, "2*3*4"},
+		{"see *34* please", WhatsApp, "see _34_ please"},
+	} {
+		got, err := Convert(tc.md, tc.target)
+		if err != nil || got.Text != tc.want {
+			t.Errorf("%q: got %q (%v), want %q", tc.md, got.Text, err, tc.want)
+		}
+	}
+}
+
+func TestSlackSplitsOrderedListAtItemBoundaries(t *testing.T) {
+	x := strings.Repeat("a", 1700)
+	batch, err := ToMessagesWith("3. "+x+"\n4. "+x, Slack, Options{Policy: Strict})
+	if err != nil || len(batch.Messages) != 2 {
+		t.Fatalf("ordered list split: %v", err)
+	}
+	for i, message := range batch.Messages {
+		list := message.(SlackBody).Blocks[0].Elements[0]
+		if list.Type != "rich_text_list" || list.Offset != 2+i || len(list.Elements) != 1 || list.Elements[0].Elements[0].Text != x {
+			t.Fatalf("body %d lost its list numbering or text", i)
+		}
+	}
+}
+
+func TestSlackSplitsOnlyOversizedItemAsText(t *testing.T) {
+	md := "1. one\n2. " + strings.Repeat("x", 3100) + "\n3. last"
+	batch, err := ToMessages(md, Slack)
+	if err != nil || len(batch.Messages) != 4 || !slices.Equal(codes(batch.Diagnostics), []string{"FORMAT_AS_TEXT"}) {
+		t.Fatalf("oversized item: %v, diagnostics %v", err, batch.Diagnostics)
+	}
+	first := batch.Messages[0].(SlackBody).Blocks[0].Elements[0]
+	last := batch.Messages[3].(SlackBody).Blocks[0].Elements[0]
+	if first.Type != "rich_text_list" || last.Type != "rich_text_list" || last.Offset != 2 {
+		t.Fatal("representable items lost their list numbering")
+	}
+	for _, idx := range []int{1, 2} {
+		e := batch.Messages[idx].(SlackBody).Blocks[0].Elements[0]
+		if e.Type != "rich_text_section" || units(e.Elements[0].Text) > slackLimit {
+			t.Errorf("invalid chunk %d", idx)
+		}
+	}
+}
+
+func TestDiscordSendsASCIIInternationalDestination(t *testing.T) {
+	batch, err := ToMessages("[Müller](https://müller.de/a)", Discord)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := batch.Messages[0].(DiscordBody).Content
+	if !strings.Contains(got, "https://xn--mller-kva.de/a") {
+		t.Fatalf("Discord content %q omits canonical link", got)
+	}
+}
+
+func TestDiscordSplitsAfterCanonicalizingDestinations(t *testing.T) {
+	href := "https://" + strings.Repeat("é.", 20) + "é"
+	input := strings.TrimSpace(strings.Repeat("[x]("+href+") ", 15))
+	batch, err := ToMessages(input, Discord)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range batch.Messages {
+		if got := units(m.(DiscordBody).Content); got > 2000 {
+			t.Fatalf("Discord message has %d UTF-16 units after URL canonicalization", got)
+		}
 	}
 }

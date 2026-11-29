@@ -1,11 +1,9 @@
-import { flatten, type Entity } from "./flatten.js";
+import { chunks, flatten, type Entity } from "./flatten.js";
 import type { DocumentNode } from "./fragment.js";
-interface SlackElement {
-  type: "text" | "link";
+type SlackElement = ({ type: "text" } | { type: "link"; url: string }) & {
   text: string;
-  url?: string;
   style?: Record<string, true>;
-}
+};
 interface Section {
   type: "rich_text_section";
   elements: SlackElement[];
@@ -46,17 +44,13 @@ export function slackElements(
   }
   const points = [...boundaries].sort((a, b) => a - b);
   return points.slice(0, -1).map((start, i) => {
-    const element: SlackElement = {
-      type: "text",
-      text: text.slice(start, points[i + 1]),
-    };
+    let url: string | undefined;
     const styles: Record<string, true> = {};
     for (const e of relevant) {
       if (e.offset > offset + start || e.offset + e.length <= offset + start)
         continue;
       if (e.type === "text_link") {
-        element.type = "link";
-        element.url = e.url;
+        url = e.url;
       } else
         styles[
           e.type === "strikethrough"
@@ -66,6 +60,8 @@ export function slackElements(
               : e.type
         ] = true;
     }
+    const value = text.slice(start, points[i + 1]);
+    const element: SlackElement = url ? { type: "link", text: value, url } : { type: "text", text: value };
     if (Object.keys(styles).length) element.style = styles;
     return element;
   });
@@ -121,43 +117,124 @@ function listBlocks(node: DocumentNode, indent: number): Block[] | undefined {
   return blocks;
 }
 
-export function nativeSlack(root: DocumentNode): SlackBody | undefined {
-  const elements: Block[] = [];
-  let ordinary: DocumentNode[] = [];
+const SLACK_LIMIT = 3000;
+type Run = ReturnType<typeof flatten>;
+
+function hasNativeStructure(node: DocumentNode): boolean {
+  return (
+    isList(node) ||
+    node.kind === "pre" ||
+    node.kind === "blockquote" ||
+    node.children.some(hasNativeStructure)
+  );
+}
+
+/** A preformatted element carries its own code style. Other elements clip
+ * inline links and styles to the same scalar boundaries as their text. */
+function section(
+  run: Run,
+  type: "rich_text_section" | "rich_text_quote" | "rich_text_preformatted",
+  start = 0,
+  text = run.text,
+): Block {
+  return {
+    type,
+    elements:
+      type === "rich_text_preformatted"
+        ? [{ type: "text", text }]
+        : slackElements(text, start, run.entities),
+  };
+}
+
+export function renderSlack(root: DocumentNode): {
+  messages: SlackBody[];
+  simplified: boolean;
+} {
+  const messages: SlackBody[] = [];
+  let elements: Block[] = [];
+  let used = 0;
+  let simplified = false;
   function flush() {
-    if (ordinary.length) {
-      const content = inline({ kind: "document", children: ordinary });
-      if (content.length)
-        elements.push({ type: "rich_text_section", elements: content });
-      ordinary = [];
-    }
+    if (elements.length)
+      messages.push({ blocks: [{ type: "rich_text", elements }] });
+    elements = [];
+    used = 0;
   }
-  for (const node of root.children) {
-    if (node.kind === "p" || /^h[1-6]$/.test(node.kind)) {
-      ordinary.push(node);
-      continue;
-    }
-    flush();
+
+  function append(blocks: Block[], length: number) {
+    if (elements.length && used + 2 + length > SLACK_LIMIT) flush();
+    used += (elements.length ? 2 : 0) + length;
+    elements.push(...blocks);
+  }
+
+  function addBlock(node: DocumentNode, run: Run) {
+    let type:
+      | "rich_text_section"
+      | "rich_text_quote"
+      | "rich_text_preformatted" = "rich_text_section";
     if (isList(node)) {
-      const list = listBlocks(node, 0);
-      if (!list) return;
-      elements.push(...list);
+      const blocks = run.text.length <= SLACK_LIMIT && listBlocks(node, 0);
+      if (blocks && blocks.length) {
+        append(blocks, run.text.length);
+        return;
+      }
+      simplified = true;
     } else if (node.kind === "blockquote") {
-      if (node.children.some((n) => n.kind !== "p")) return;
-      const content = inline(node);
-      if (!content.length) return;
-      elements.push({ type: "rich_text_quote", elements: content });
+      if (run.text.length && node.children.every((n) => n.kind === "p"))
+        type = "rich_text_quote";
+      else simplified = true;
     } else if (node.kind === "pre") {
-      const text = flatten(node).text;
-      if (!text) return;
-      elements.push({
-        type: "rich_text_preformatted",
-        elements: [{ type: "text", text }],
-      });
-    } else {
+      if (run.text.length) type = "rich_text_preformatted";
+      else simplified = true;
+    } else if (
+      node.kind === "hr" ||
+      (node.kind === "div" && hasNativeStructure(node))
+    ) {
+      simplified = true;
+    }
+    if (!run.text.length) return;
+    if (run.text.length <= SLACK_LIMIT) {
+      append([section(run, type)], run.text.length);
       return;
     }
+    flush();
+    for (const chunk of chunks(run.text, SLACK_LIMIT)) {
+      append([section(run, type, chunk.start, chunk.text)], chunk.text.length);
+      flush();
+    }
+  }
+
+  // Start a new body at an item boundary and preserve ordered list offsets.
+  function longList(node: DocumentNode) {
+    flush();
+    const slice = (from: number, to: number): DocumentNode => ({
+      ...node,
+      start: (node.start ?? 1) + from,
+      children: node.children.slice(from, to),
+    });
+    let start = 0,
+      length = 0;
+    function emit(end: number) {
+      const part = slice(start, end);
+      addBlock(part, flatten(part));
+      flush();
+      start = end;
+      length = 0;
+    }
+    for (let i = 0; i < node.children.length; i++) {
+      const itemLength = flatten(slice(i, i + 1)).text.length;
+      if (i > start && length + 1 + itemLength > SLACK_LIMIT) emit(i);
+      length += (i > start ? 1 : 0) + itemLength;
+      if (itemLength > SLACK_LIMIT) emit(i + 1);
+    }
+    if (start < node.children.length) emit(node.children.length);
+  }
+
+  for (const node of root.children) {
+    const run = flatten(node);
+    if (isList(node) && run.text.length > SLACK_LIMIT) longList(node);
+    else addBlock(node, run);
   }
   flush();
-  return { blocks: [{ type: "rich_text", elements }] };
+  return { messages, simplified };
 }

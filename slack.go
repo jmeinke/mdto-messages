@@ -130,50 +130,161 @@ func slackList(node *Node, depth int, out *[]SlackElement) bool {
 	return true
 }
 
-func structuredSlack(root *Node) ([]SlackElement, bool) {
-	var out []SlackElement
-	var ordinary []*Node
-	flush := func() {
-		if len(ordinary) > 0 {
-			section, ok := slackSection(&Node{Kind: "document", Children: ordinary}, "rich_text_section")
-			if ok {
-				out = append(out, section)
-			}
-			ordinary = nil
+const slackLimit = 3000
+
+// Slack budgets a body in UTF-16 units of the equivalent text. Reserve two
+// units between document blocks, as in the plain document projection.
+type slackBatch struct {
+	messages []MessageBody
+	current  []SlackElement
+	length   int
+	loss     bool
+}
+
+func (b *slackBatch) flush() {
+	if len(b.current) > 0 {
+		b.messages = append(b.messages, SlackBody{Blocks: []SlackBlock{{Type: "rich_text", Elements: b.current}}})
+		b.current = nil
+		b.length = 0
+	}
+}
+
+func (b *slackBatch) add(elements []SlackElement, size int) {
+	if len(elements) == 0 {
+		return
+	}
+	if len(b.current) > 0 {
+		if b.length+2+size > slackLimit {
+			b.flush()
+		} else {
+			b.length += 2
 		}
 	}
-	for _, node := range root.Children {
-		switch node.Kind {
-		case "p", "h1", "h2", "h3", "h4", "h5", "h6":
-			ordinary = append(ordinary, node)
-			continue
+	b.current = append(b.current, elements...)
+	b.length += size
+}
+
+func flattenNode(node *Node) *stream {
+	text := new(stream)
+	text.visit(node, false)
+	return text
+}
+
+func (b *slackBatch) section(text *stream, kind string) {
+	for _, c := range split(text.out.String(), slackLimit) {
+		entities := text.entities
+		if kind == "rich_text_preformatted" {
+			entities = nil
 		}
-		flush()
+		b.add([]SlackElement{{Type: kind, Elements: slackInline(c, entities)}}, units(c.text))
+		if text.length > slackLimit {
+			b.flush()
+		}
+	}
+}
+
+func listSlice(node *Node, from, to int) *Node {
+	part := *node
+	part.Children = node.Children[from:to]
+	if part.Kind == "ol" {
+		start := *part.Start + from
+		part.Start = &start
+	}
+	return &part
+}
+
+func (b *slackBatch) list(node *Node, text *stream) {
+	var native []SlackElement
+	if !slackList(node, 0, &native) {
+		b.loss = true
+		b.section(text, "rich_text_section")
+		return
+	}
+	if text.length <= slackLimit {
+		b.add(native, text.length)
+		return
+	}
+	b.flush()
+	from, size := 0, 0
+	emit := func(to int) {
+		if from < to {
+			var elements []SlackElement
+			slackList(listSlice(node, from, to), 0, &elements)
+			b.add(elements, size)
+			b.flush()
+		}
+		from, size = to, 0
+	}
+	for i := range node.Children {
+		item := flattenNode(listSlice(node, i, i+1))
+		if size+1+item.length > slackLimit {
+			emit(i)
+		}
+		if item.length > slackLimit {
+			b.loss = true
+			b.section(item, "rich_text_section")
+			from = i + 1
+		} else {
+			if i > from {
+				size++
+			}
+			size += item.length
+		}
+	}
+	emit(len(node.Children))
+}
+
+func slackMessages(doc Document, all *stream, policy Policy) (Batch, error) {
+	b := slackBatch{messages: []MessageBody{}}
+	for _, node := range doc.Root.Children {
+		text := flattenNode(node)
+		if text.length > slackLimit {
+			b.flush()
+		}
 		kind := "rich_text_section"
 		switch node.Kind {
+		case "text", "p", "h1", "h2", "h3", "h4", "h5", "h6", "table":
+		case "div":
+			b.loss = b.loss || text.hasSlackStructure
 		case "ul", "ol":
-			if !slackList(node, 0, &out) {
-				return nil, false
-			}
+			b.list(node, text)
 			continue
 		case "pre":
 			kind = "rich_text_preformatted"
+			if text.length == 0 {
+				b.loss = true
+			}
 		case "blockquote":
 			kind = "rich_text_quote"
+			if text.length == 0 {
+				b.loss = true
+			}
 			for _, child := range node.Children {
 				if child.Kind != "p" {
-					return nil, false
+					kind = "rich_text_section"
+					b.loss = true
+					break
 				}
 			}
 		default:
-			return nil, false
+			b.loss = true
 		}
-		element, ok := slackSection(node, kind)
-		if !ok {
-			return nil, false
-		}
-		out = append(out, element)
+		b.section(text, kind)
 	}
-	flush()
-	return out, len(out) > 0
+	b.flush()
+	warnings := doc.Warnings
+	if all.table {
+		warnings = append(warnings, "TABLE_AS_ROWS")
+	}
+	if b.loss {
+		warnings = append(warnings, "FORMAT_AS_TEXT")
+	}
+	if blankMessage(all.out.String()) {
+		b.messages = []MessageBody{}
+		warnings = append(warnings, "EMPTY_MESSAGE")
+	}
+	if policy == Strict && len(warnings) > 0 {
+		return Batch{}, ErrLoss
+	}
+	return Batch{Messages: b.messages, Diagnostics: notices(warnings)}, nil
 }

@@ -1,7 +1,12 @@
 import { ConversionError } from "./api.js";
 import type { DocumentNode } from "./fragment.js";
 type EntityType =
-  "bold" | "italic" | "strikethrough" | "code" | "pre" | "text_link";
+  | "bold"
+  | "italic"
+  | "strikethrough"
+  | "code"
+  | "pre"
+  | "text_link";
 export interface Entity {
   type: EntityType;
   offset: number;
@@ -100,4 +105,24 @@ export function flatten(root: DocumentNode): Run {
       return true;
     }),
   };
+}
+
+/** Each chunk is bounded in UTF-16 units and ends at a Unicode scalar boundary. */
+export function chunks(
+  text: string,
+  limit: number,
+): { start: number; text: string }[] {
+  const result = [];
+  let start = 0;
+  while (start < text.length) {
+    let end = Math.min(text.length, start + limit);
+    if (end < text.length) {
+      if (/[\uDC00-\uDFFF]/.test(text[end])) end--;
+      const preferred = text.lastIndexOf("\n", end - 1);
+      if (preferred >= start + limit / 2) end = preferred + 1;
+    }
+    result.push({ start, text: text.slice(start, end) });
+    start = end;
+  }
+  return result;
 }

@@ -4,7 +4,15 @@ Convert a Markdown draft into text for a chat composer, safe HTML for email, or 
 
 ## Install
 
-Install directly from GitHub:
+For a published PyPI version, install with:
+
+```sh
+python -m pip install mdto-messages
+```
+
+[PyPI versions](https://pypi.org/project/mdto-messages/) · [Source repository](https://github.com/jmeinke/mdto-messages)
+
+To install directly from GitHub:
 
 ```sh
 python -m pip install "mdto-messages @ git+https://github.com/jmeinke/mdto-messages.git#subdirectory=packages/python"

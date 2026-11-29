@@ -1,4 +1,4 @@
-import { normalizeLink } from "./links.js";
+import { displayLink, normalizeLink } from "./links.js";
 import {
   Target,
   ConversionError,
@@ -68,6 +68,15 @@ class Renderer {
     const isRawBlock = (t?: Token) => t?.type === "html" && t.block;
     return visible.map((token, i) => {
       const part = this.visit(token as MarkedToken | FootnoteRef, depth);
+      if (
+        this.target === "whatsapp" &&
+        token.type === "em" &&
+        /^\*[0-9]+\*$/.test(token.raw) &&
+        /[0-9]$/.test(visible[i - 1]?.raw ?? "") &&
+        /^[0-9]/.test(visible[i + 1]?.raw ?? "")
+      ) {
+        part.text = token.raw;
+      }
       if (
         isRawBlock(token) &&
         (isRawBlock(visible[i - 1]) || isRawBlock(visible[i + 1]))
@@ -177,19 +186,21 @@ class Renderer {
       case "link": {
         const angleLink = t.type === "link" && t.autolink;
         let label = angleLink ? literal(t.text) : children(t.tokens);
-        const href = normalizeLink(
-          angleLink ? t.href : decodeReferences(t.href),
-        );
+        const authored = angleLink ? t.href : decodeReferences(t.href);
+        const href = normalizeLink(authored);
         if (contains(label.nodes, "a")) label = literal(label.text);
         if (t.type === "image") this.warn("IMAGE_AS_LINK");
         if (!href) {
           this.warn("LINK_OMITTED");
           return label;
         }
-        if (!label.text) label = literal(href);
+        const display = displayLink(authored, href);
+        if (!label.text || label.text === authored) label = literal(display);
         const result = wrap("a", label, { url: href });
         result.text =
-          label.text === href ? label.text : label.text + " (" + href + ")";
+          label.text === display
+            ? label.text
+            : label.text + " (" + display + ")";
         return result;
       }
       case "list": {

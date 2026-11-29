@@ -1,0 +1,4 @@
+# Example-only dependencies, installed in the documentation CI job.
+aiogram==3.34.0
+python-telegram-bot==22.8
+mypy==1.18.2

@@ -231,8 +231,10 @@ test("adjacent literal HTML blocks stay separate in HTML and API output", () => 
   assert.equal(toMessages(input, "telegram").messages[0].text, input);
   assert.equal(
     toMessages(input, "slack")
-      .messages[0].blocks[0].elements[0].elements.map((e) => e.text)
-      .join(""),
+      .messages[0].blocks[0].elements.map((block) =>
+        block.elements.map((e) => e.text).join(""),
+      )
+      .join("\n\n"),
     input,
   );
 });
@@ -322,4 +324,47 @@ test("Slack keeps ordered list numbering around nested lists and native quote an
       { type: "rich_text_preformatted", elements: [text("code")] },
     ],
   );
+});
+
+test("Slack splits native quotes and code without dropping styles or Unicode", () => {
+  for (const [input, kind, src] of [
+    ["> **" + "😀".repeat(1600) + "**", "rich_text_quote", "😀".repeat(1600)],
+    [
+      "```\n" + "x".repeat(3100) + "\n```",
+      "rich_text_preformatted",
+      "x".repeat(3100),
+    ],
+  ]) {
+    const batch = toMessages(input, "slack", { policy: "strict" });
+    assert.equal(batch.messages.length, 2);
+    const parts = batch.messages.flatMap((body) => body.blocks[0].elements);
+    assert.ok(parts.every((block) => block.type === kind));
+    assert.equal(parts.map((b) => b.elements[0].text).join(""), src);
+    if (kind === "rich_text_quote")
+      assert.ok(parts.every((block) => block.elements[0].style.bold));
+  }
+});
+
+test("Slack splits long ordered lists on item boundaries", () => {
+  const md = "8. " + "a".repeat(1800) + "\n9. " + "b".repeat(1800);
+  const batch = toMessages(md, "slack", { policy: "strict" });
+  assert.deepEqual(
+    batch.messages.map((m) => m.blocks[0].elements[0].offset),
+    [7, 8],
+  );
+  assert.ok(
+    batch.messages.every(
+      (m) => m.blocks[0].elements[0].type === "rich_text_list",
+    ),
+  );
+});
+
+test("Discord budgets IDNA expansion before splitting draft text", () => {
+  const url = "https://" + Array(21).fill("é").join(".");
+  const markdown = Array(15)
+    .fill("[x](" + url + ")")
+    .join(" ");
+  const batch = toMessages(markdown, "discord");
+  assert.ok(batch.messages.length > 1);
+  assert.ok(batch.messages.every((body) => body.content.length <= 2000));
 });

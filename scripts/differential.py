@@ -38,6 +38,7 @@ inputs += [
     "<https://müller.de>", "<https://aа.de>", "[x](https://xn--mller-kva.de)",
 ]
 inputs.append(" ".join(["[x](https://" + ".".join(["é"] * 21) + ")"] * 15))
+inputs.append("." * 900 + " https://" + ".".join(["é"] * 23) + "/" + "x" * 150 + "%zz")
 data=json.dumps(inputs)
 def run(cmd,cwd):
     return json.loads(subprocess.run(cmd,input=data,text=True,capture_output=True,check=True,cwd=cwd).stdout)

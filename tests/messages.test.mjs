@@ -368,3 +368,12 @@ test("Discord budgets IDNA expansion before splitting draft text", () => {
   assert.ok(batch.messages.length > 1);
   assert.ok(batch.messages.every((body) => body.content.length <= 2000));
 });
+
+test("Discord keeps invalid Unicode URL prefixes within the escaped body budget", () => {
+  const host = Array(23).fill("é").join(".");
+  const source =
+    ".".repeat(900) + " https://" + host + "/" + "x".repeat(150) + "%zz";
+  const { messages } = toMessages(source, "discord");
+  assert.equal(messages.length, 2);
+  assert.ok(messages.every(({ content }) => content.length <= 2000));
+});

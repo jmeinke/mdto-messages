@@ -517,14 +517,18 @@ func TestDiscordSendsASCIIInternationalDestination(t *testing.T) {
 
 func TestDiscordSplitsAfterCanonicalizingDestinations(t *testing.T) {
 	href := "https://" + strings.Repeat("é.", 20) + "é"
-	input := strings.TrimSpace(strings.Repeat("[x]("+href+") ", 15))
-	batch, err := ToMessages(input, Discord)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, m := range batch.Messages {
-		if got := units(m.(DiscordBody).Content); got > 2000 {
-			t.Fatalf("Discord message has %d UTF-16 units after URL canonicalization", got)
+	valid := strings.TrimSpace(strings.Repeat("[x]("+href+") ", 15))
+	// A truncated prefix of an invalid destination can look valid on its own.
+	invalid := strings.Repeat(".", 900) + " https://" + strings.Repeat("é.", 22) + "é/" + strings.Repeat("x", 150) + "%zz"
+	for _, input := range []string{valid, invalid} {
+		batch, err := ToMessages(input, Discord)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range batch.Messages {
+			if got := units(m.(DiscordBody).Content); got > 2000 {
+				t.Fatalf("Discord message has %d UTF-16 units after URL canonicalization", got)
+			}
 		}
 	}
 }

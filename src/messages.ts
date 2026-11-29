@@ -29,7 +29,7 @@ const discordUrlPattern = /(https?:\/\/[^\s\u0085<>]+)/gi;
 function mapDiscordUrls(
   text: string,
   prose: (value: string) => string,
-  link: (value: string) => string,
+  link: (canonical: string, original: string) => string,
 ): string {
   return text
     .split(discordUrlPattern)
@@ -45,18 +45,21 @@ function mapDiscordUrls(
         end--;
         balance++;
       }
-      const url = normalizeLink(part.slice(0, end));
-      return url ? link(url) + prose(part.slice(end)) : prose(part);
+      const original = part.slice(0, end);
+      const url = normalizeLink(original);
+      return url ? link(url, original) + prose(part.slice(end)) : prose(part);
     })
     .join("");
 }
 
 function discordText(text: string): string {
-  return mapDiscordUrls(
-    text,
-    (part) => part.replace(/[\\`*_~|<>#\[\]()\-+.]/g, "\\$&"),
-    (url) => (/[*~|`\[\]]|__/.test(url) ? "<" + url + ">" : url),
-  );
+  const escape = (part: string) =>
+    part.replace(/[\\`*_~|<>#\[\]()\-+.]/g, "\\$&");
+  return mapDiscordUrls(text, escape, (url, raw) => {
+    // Only the pre-split pass can expand a hostname to its ASCII destination.
+    if (url !== raw) return escape(raw);
+    return /[*~|`\[\]]|__/.test(url) ? "<" + url + ">" : url;
+  });
 }
 export type SingleTarget =
   | "whatsapp"

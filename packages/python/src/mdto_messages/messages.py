@@ -129,7 +129,7 @@ def _blank(text: str) -> bool:
     return re.fullmatch(r"[\s\ufeff]*", text) is not None
 
 
-def _discord_segments(text: str):
+def _discord_segments(text: str, *, canonical_only: bool = False):
     """Separate validated destinations from literal Markdown or surrounding prose."""
     start = 0
     for match in re.finditer(r"https?://[^\s\ufeff<>]+", text, re.IGNORECASE):
@@ -139,7 +139,7 @@ def _discord_segments(text: str):
         if trim:
             url = url[:-trim]
         normalized = _normalize_link(url)
-        if normalized is not None:
+        if normalized is not None and (not canonical_only or normalized == url):
             yield False, text[start : match.start()]
             yield True, normalized
             start = match.end() - trim
@@ -148,7 +148,7 @@ def _discord_segments(text: str):
 
 def _discord_text(chunk: str) -> str:
     parts = []
-    for is_url, text in _discord_segments(chunk):
+    for is_url, text in _discord_segments(chunk, canonical_only=True):
         if not is_url:
             text = re.sub(r"([\\`*_~|<>#\[\]()\-+.])", r"\\\1", text)
         elif re.search(r"__|[`*~|\[\]]", text):

@@ -225,8 +225,8 @@ func split(text string, limit int) []chunk {
 
 var discordURL = regexp.MustCompile(`[Hh][Tt][Tt][Pp][Ss]?://[^[:space:]\p{Z}\x{0085}\x{FEFF}<>]+`)
 
-// discordContent normalizes URL destinations in both passes. Escaping is only
-// applied to each outgoing chunk, after sizing the canonical URLs.
+// Resolve whole URL destinations before splitting. The escaping pass only
+// recognizes already canonical URLs, so a truncated prefix cannot expand.
 func discordContent(text string, escapeMarkdown bool) string {
 	var b strings.Builder
 	escape := func(part string) {
@@ -250,7 +250,9 @@ func discordContent(text string, escapeMarkdown bool) string {
 			excess--
 		}
 		end := loc[0] + len(href)
-		href = normalizeDestination(href)
+		if !escapeMarkdown {
+			href = normalizeDestination(href)
+		}
 		if !allowedDestination(href) {
 			continue
 		}

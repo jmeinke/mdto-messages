@@ -61,7 +61,9 @@ export function slackElements(
         ] = true;
     }
     const value = text.slice(start, points[i + 1]);
-    const element: SlackElement = url ? { type: "link", text: value, url } : { type: "text", text: value };
+    const element: SlackElement = url
+      ? { type: "link", text: value, url }
+      : { type: "text", text: value };
     if (Object.keys(styles).length) element.style = styles;
     return element;
   });

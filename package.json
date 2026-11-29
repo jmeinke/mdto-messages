@@ -1,0 +1,63 @@
+{
+  "name": "mdto-messages",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./buffer": {
+      "types": "./dist/buffer.d.ts",
+      "import": "./dist/buffer.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "LICENSE",
+    "docs/licenses/marked.txt",
+    "docs/licenses/marked-footnote.txt",
+    "docs/licenses/entities.txt"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test",
+    "prepack": "npm run build",
+    "build:example": "npm run build && node scripts/build-browser-example.mjs"
+  },
+  "dependencies": {
+    "entities": "^9.0.0",
+    "marked": "^18.3.0",
+    "marked-footnote": "^1.4.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1",
+    "typescript": "5.9.3"
+  },
+  "license": "MIT",
+  "description": "Render Markdown for messaging apps, chat APIs and email with offline TypeScript conversion.",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jmeinke/mdto-messages.git"
+  },
+  "author": "Jerome Meinke (https://github.com/jmeinke)",
+  "homepage": "https://github.com/jmeinke/mdto-messages#readme",
+  "bugs": {
+    "url": "https://github.com/jmeinke/mdto-messages/issues"
+  },
+  "keywords": [
+    "markdown",
+    "llm",
+    "chatbot",
+    "telegram",
+    "slack",
+    "whatsapp",
+    "google-chat",
+    "email"
+  ]
+}

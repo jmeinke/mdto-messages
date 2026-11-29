@@ -1,0 +1,50 @@
+"""Compare native parsers on a reproducible grammar of supported Markdown."""
+from pathlib import Path
+import itertools
+import json
+import os
+import subprocess
+import sys
+
+root=Path(__file__).resolve().parents[1]
+python=os.environ.get("PYTHON",sys.executable)
+items=["Café","emoji 😀","x &amp; y","`x < y`","[docs](https://example.org/path)","**bold**","*emphasis*","~~old~~"]
+patterns=["{}","## {}","- {}\n- other","> {}","{}\n\nSecond.","| Key | Value |\n| --- | --- |\n| one | {} |"]
+inputs=[pattern.format(item) for item,pattern in itertools.product(items,patterns)]
+inputs+=["**x** and *y*","Ref[^1].\n\n[^1]: A source.", "3. a\n4. b","- first\n  - child","Use [doc](/relative).","Title\n=====\n\n\u200b","<aside>note</aside>"]
+inputs += ["# **Ready**", "www.example.org", "![](https://example.org/a_b)", "A\r\n\r\nB", "> one\n>\n> two", "label [x](https://example.org/?x=1&amp;y=2)", "- item\n  > quote"]
+inputs += ["ref[^x].\n\n[^x]: first\n\n    second", "- [x] first\n\n  second", "one &amp; two", "*é* and 😀", "<https://example.org>", "# [x](/relative)"]
+inputs += ["Use ~retired~ here.", "Prefix &#27; suffix."]
+# final review regressions
+inputs += ["ref[^x].\n\n[^x]: first\n\n    - item", "[`x`](https://example.org)", "<pre>a</pre>\n\n<pre>b</pre>", "A&#13;B", "https://example.org/a\u0085next", "\ufeff# Heading"]
+inputs += ["[café](https://bücher.example/path)", "[idn](https://faß.de)", "3. a\n   - nested\n4. b\n\n> **quote**\n\n```\ncode\n```"]
+# Mixed Slack documents exercise both the native and the flattened paths.
+inputs += [
+    "Intro\n\n---\n\n- a",
+    "| Key | Value |\n| --- | --- |\n| a | b |\n\n> quote",
+    "- a\n\nRef[^1].\n\n[^1]: Note",
+    "> ## Heading",
+    "- - a",
+    "> raw\n>\n> tail",
+    "## Title\n\nIntro\n\n- a",
+]
+data=json.dumps(inputs)
+def run(cmd,cwd):
+    return json.loads(subprocess.run(cmd,input=data,text=True,capture_output=True,check=True,cwd=cwd).stdout)
+js=run(["node","--input-type=module","-e","import{readFileSync}from'node:fs';import{parseDocument,convert,toMessages}from'./dist/index.js';console.log(JSON.stringify(JSON.parse(readFileSync(0)).map(s=>[parseDocument(s),...['plaintext','whatsapp','google-chat'].flatMap(target=>['compact','readable'].map(policy=>convert(s,target,{policy}).text)),...['telegram','slack','discord','google-chat'].map(t=>toMessages(s,t))])));"],root)
+py=run([python,"-c","import json,sys;from dataclasses import asdict;from mdto_messages import parse_document,convert,to_messages;print(json.dumps([[parse_document(s).to_dict(),*(convert(s,t,policy=p).text for t in ('plaintext','whatsapp','google-chat') for p in ('compact','readable')),*(asdict(to_messages(s,t)) for t in ('telegram','slack','discord','google-chat'))] for s in json.load(sys.stdin)]))"],root)
+go=run(["go","run","./testdata/probe.go"],root)
+if "--schema" in sys.argv:
+    from jsonschema import Draft202012Validator
+    schema = json.loads((root/"spec/ir/v1.schema.json").read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    validator = Draft202012Validator(schema)
+    for implementation in (js,py,go):
+        for row in implementation:
+            validator.validate(row[0])
+for i,(a,b,c) in enumerate(zip(js,py,go,strict=True)):
+    if a!=b or a!=c:
+        for position,(x,y,z) in enumerate(zip(a,b,c,strict=True)):
+            if x!=y or x!=z:
+                raise SystemExit(f"Output mismatch for case {i}, field {position}: {inputs[i]!r}\nTS={x}\nPY={y}\nGO={z}")
+print(f"{len(inputs)} documents matched exactly in TypeScript, Go and Python.")

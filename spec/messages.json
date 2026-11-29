@@ -1,0 +1,506 @@
+[
+  {
+    "name": "UTF-16 before and inside an entity",
+    "input": "😀 **a😀b**",
+    "target": "telegram",
+    "messages": [
+      {
+        "text": "😀 a😀b",
+        "entities": [
+          {
+            "type": "bold",
+            "offset": 3,
+            "length": 4
+          }
+        ]
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "Telegram link and code",
+    "input": "[Docs](https://example.org) and `xy`",
+    "target": "telegram",
+    "messages": [
+      {
+        "text": "Docs and xy",
+        "entities": [
+          {
+            "type": "text_link",
+            "offset": 0,
+            "length": 4,
+            "url": "https://example.org"
+          },
+          {
+            "type": "code",
+            "offset": 9,
+            "length": 2
+          }
+        ]
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "Slack rich text preserves nested style",
+    "input": "**Ready** [docs](https://example.org)",
+    "target": "slack",
+    "messages": [
+      {
+        "blocks": [
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "Ready",
+                    "style": {
+                      "bold": true
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": " "
+                  },
+                  {
+                    "type": "link",
+                    "text": "docs",
+                    "url": "https://example.org"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "Discord mention policy",
+    "input": "@everyone — **ready**.",
+    "target": "discord",
+    "messages": [
+      {
+        "content": "@everyone — ready\\.",
+        "allowed_mentions": {
+          "parse": []
+        }
+      }
+    ],
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "empty Telegram draft",
+    "input": "  ",
+    "target": "telegram",
+    "messages": [],
+    "warnings": [
+      "EMPTY_MESSAGE"
+    ]
+  },
+  {
+    "name": "whatsapp content fields",
+    "target": "whatsapp",
+    "input": "**OK**",
+    "warnings": [],
+    "messages": [
+      {
+        "messaging_product": "whatsapp",
+        "type": "text",
+        "text": {
+          "body": "*OK*",
+          "preview_url": false
+        }
+      }
+    ]
+  },
+  {
+    "name": "threema content fields",
+    "target": "threema",
+    "input": "**OK**",
+    "warnings": [],
+    "messages": [
+      {
+        "text": "*OK*"
+      }
+    ]
+  },
+  {
+    "name": "viber content fields",
+    "target": "viber",
+    "input": "**OK**",
+    "warnings": [],
+    "messages": [
+      {
+        "text": "*OK*",
+        "type": "text"
+      }
+    ]
+  },
+  {
+    "name": "google-chat content fields",
+    "target": "google-chat",
+    "input": "**OK**",
+    "warnings": [],
+    "messages": [
+      {
+        "text": "*OK*",
+        "markupSyntax": "MARKUP_SYNTAX_CHAT"
+      }
+    ]
+  },
+  {
+    "name": "teams content fields",
+    "target": "teams",
+    "input": "**OK**",
+    "warnings": [],
+    "messages": [
+      {
+        "body": {
+          "contentType": "html",
+          "content": "<p><strong>OK</strong></p>"
+        }
+      }
+    ]
+  },
+  {
+    "name": "heading with strong content",
+    "input": "# **Ready**",
+    "target": "telegram",
+    "messages": [
+      {
+        "text": "Ready",
+        "entities": [
+          {
+            "type": "bold",
+            "offset": 0,
+            "length": 5
+          }
+        ]
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "Discord preserves URL punctuation",
+    "input": "https://example.org/a_b",
+    "target": "discord",
+    "messages": [
+      {
+        "content": "https://example.org/a_b",
+        "allowed_mentions": {
+          "parse": []
+        }
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "Preserve paragraphs in a footnote",
+    "input": "ref[^x].\n\n[^x]: first\n\n    second",
+    "target": "telegram",
+    "messages": [
+      {
+        "text": "ref[1].\n\n[1] first\n\nsecond",
+        "entities": []
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "Quote flattening reports loss",
+    "input": "> one",
+    "target": "telegram",
+    "messages": [
+      {
+        "text": "one",
+        "entities": []
+      }
+    ],
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "Google Chat renders literal angle syntax visibly",
+    "input": "`<users/all>`",
+    "target": "google-chat",
+    "messages": [
+      {
+        "text": "`‹users/all>`",
+        "markupSyntax": "MARKUP_SYNTAX_CHAT"
+      }
+    ],
+    "warnings": [
+      "MENTION_AS_TEXT"
+    ]
+  },
+  {
+    "name": "Code formatting wins over overlapping emphasis",
+    "input": "**`alpha`**",
+    "target": "telegram",
+    "messages": [
+      {
+        "text": "alpha",
+        "entities": [
+          {
+            "type": "code",
+            "offset": 0,
+            "length": 5
+          }
+        ]
+      }
+    ],
+    "warnings": [
+      "ENTITY_SIMPLIFIED"
+    ]
+  },
+  {
+    "name": "Telegram email destination",
+    "input": "[Email](mailto:hello@example.org)",
+    "target": "telegram",
+    "messages": [
+      {
+        "text": "Email",
+        "entities": [
+          {
+            "type": "text_link",
+            "url": "mailto:hello@example.org",
+            "offset": 0,
+            "length": 5
+          }
+        ]
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "Footnote with nested list",
+    "input": "ref[^x].\n\n[^x]: first\n\n    - item",
+    "target": "telegram",
+    "messages": [
+      {
+        "text": "ref[1].\n\n[1] first\n\n- item",
+        "entities": []
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "Telegram link survives inline code in its label",
+    "input": "[`x`](https://example.org)",
+    "target": "telegram",
+    "messages": [
+      {
+        "text": "x",
+        "entities": [
+          {
+            "type": "text_link",
+            "offset": 0,
+            "length": 1,
+            "url": "https://example.org"
+          }
+        ]
+      }
+    ],
+    "warnings": [
+      "ENTITY_SIMPLIFIED"
+    ]
+  },
+  {
+    "name": "Slack native ordered lists, nesting, quote and code",
+    "input": "3. a\n   - nested\n4. b\n\n> **quote**\n\n```\ncode\n```",
+    "target": "slack",
+    "messages": [
+      {
+        "blocks": [
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_list",
+                "style": "ordered",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "a"
+                      }
+                    ]
+                  }
+                ],
+                "offset": 2
+              },
+              {
+                "type": "rich_text_list",
+                "style": "bullet",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "nested"
+                      }
+                    ]
+                  }
+                ],
+                "indent": 1
+              },
+              {
+                "type": "rich_text_list",
+                "style": "ordered",
+                "elements": [
+                  {
+                    "type": "rich_text_section",
+                    "elements": [
+                      {
+                        "type": "text",
+                        "text": "b"
+                      }
+                    ]
+                  }
+                ],
+                "offset": 3
+              },
+              {
+                "type": "rich_text_quote",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "quote",
+                    "style": {
+                      "bold": true
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "rich_text_preformatted",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "code"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "Internationalized HTTPS destination",
+    "input": "[café](https://bücher.example/path)",
+    "target": "telegram",
+    "messages": [
+      {
+        "text": "café",
+        "entities": [
+          {
+            "type": "text_link",
+            "offset": 0,
+            "length": 4,
+            "url": "https://xn--bcher-kva.example/path"
+          }
+        ]
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "Slack falls back for a thematic break before a list",
+    "input": "Intro\n\n---\n\n- a",
+    "target": "slack",
+    "messages": [
+      {
+        "blocks": [
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "Intro\n\n—\n\n- a"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "Slack falls back for a table before a quote",
+    "input": "| Key | Value |\n| --- | --- |\n| a | b |\n\n> quote",
+    "target": "slack",
+    "messages": [
+      {
+        "blocks": [
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "Key: a\nValue: b\n\nquote"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "warnings": [
+      "TABLE_AS_ROWS",
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "Slack falls back for a footnote after a list",
+    "input": "- a\n\nRef[^1].\n\n[^1]: Note",
+    "target": "slack",
+    "messages": [
+      {
+        "blocks": [
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "- a\n\nRef[1].\n\n[1] Note"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  }
+]

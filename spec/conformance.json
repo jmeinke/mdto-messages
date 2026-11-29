@@ -1,0 +1,216 @@
+[
+  {
+    "name": "headings and inline styles",
+    "input": "# Plan\n\n**Ready** and *waiting*.",
+    "text": "Plan\n\nReady and waiting.",
+    "html": "<h1>Plan</h1><p><strong>Ready</strong> and <em>waiting</em>.</p>",
+    "warnings": [],
+    "textWarnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "preserve link destination",
+    "input": "Go to [docs](https://example.org/guide).",
+    "text": "Go to docs (https://example.org/guide).",
+    "html": "<p>Go to <a href=\"https://example.org/guide\">docs</a>.</p>",
+    "warnings": []
+  },
+  {
+    "name": "literal code",
+    "input": "Use `<ok>`",
+    "text": "Use <ok>",
+    "html": "<p>Use <code>&lt;ok&gt;</code></p>",
+    "warnings": [],
+    "textWarnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "relative link",
+    "input": "[manual](/guide)",
+    "text": "manual",
+    "html": "<p>manual</p>",
+    "warnings": [
+      "LINK_OMITTED"
+    ]
+  },
+  {
+    "name": "ordered list start",
+    "input": "3. yes\n4. no",
+    "text": "3. yes\n4. no",
+    "html": "<ol start=\"3\"><li>yes</li><li>no</li></ol>",
+    "warnings": []
+  },
+  {
+    "name": "alternate image text",
+    "input": "![map](https://example.org/map)",
+    "text": "map (https://example.org/map)",
+    "html": "<p><a href=\"https://example.org/map\">map</a></p>",
+    "warnings": [
+      "IMAGE_AS_LINK"
+    ]
+  },
+  {
+    "name": "readable table",
+    "input": "| Day | Owner |\n| --- | --- |\n| Tue | Sam |",
+    "text": "Day: Tue\nOwner: Sam",
+    "html": "<table><thead><tr><th>Day</th><th>Owner</th></tr></thead><tbody><tr><td>Tue</td><td>Sam</td></tr></tbody></table>",
+    "warnings": [],
+    "textWarnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "Unicode",
+    "input": "☃️ **👩🏽‍💻** é",
+    "text": "☃️ 👩🏽‍💻 é",
+    "html": "<p>☃️ <strong>👩🏽‍💻</strong> é</p>",
+    "warnings": [],
+    "textWarnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "nested list",
+    "input": "- alpha\n  - beta",
+    "text": "- alpha\n  - beta",
+    "html": "<ul><li>alpha<ul><li>beta</li></ul></li></ul>",
+    "warnings": []
+  },
+  {
+    "name": "repeated footnote",
+    "input": "One[^src], two[^src].\n\n[^src]: **Source**.",
+    "text": "One[1], two[1].\n\n[1] Source.",
+    "html": "<p>One[1], two[1].</p><div>[1] <p><strong>Source</strong>.</p></div>",
+    "warnings": [],
+    "textWarnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "standard character references",
+    "input": "Tea &amp; cake &#169;.",
+    "text": "Tea & cake ©.",
+    "html": "<p>Tea &amp; cake ©.</p>",
+    "warnings": []
+  },
+  {
+    "name": "list starting at zero",
+    "input": "0. first\n1. next",
+    "text": "0. first\n1. next",
+    "html": "<ol start=\"0\"><li>first</li><li>next</li></ol>",
+    "warnings": []
+  },
+  {
+    "name": "loose list paragraphs",
+    "input": "- first\n\n  second",
+    "text": "- first\n  \n  second",
+    "html": "<ul><li><p>first</p><p>second</p></li></ul>",
+    "warnings": []
+  },
+  {
+    "name": "task item",
+    "input": "- [x] test",
+    "text": "- ☑ test",
+    "html": "<ul><li>☑ test</li></ul>",
+    "warnings": []
+  },
+  {
+    "name": "email autolink",
+    "input": "<a@example.org>",
+    "text": "a@example.org (mailto:a@example.org)",
+    "html": "<p><a href=\"mailto:a@example.org\">a@example.org</a></p>",
+    "warnings": []
+  },
+  {
+    "name": "unreferenced source stays readable",
+    "input": "Summary.\n\n[^unused]: Independent note.",
+    "text": "Summary.\n\n[1] Independent note.",
+    "html": "<p>Summary.</p><div>[1] <p>Independent note.</p></div>",
+    "warnings": []
+  },
+  {
+    "name": "bare addresses remain literal",
+    "input": "https://example.org www.example.org me@example.org",
+    "text": "https://example.org www.example.org me@example.org",
+    "html": "<p>https://example.org www.example.org me@example.org</p>",
+    "warnings": []
+  },
+  {
+    "name": "empty alternate text uses destination",
+    "input": "![](https://example.org/map)",
+    "text": "https://example.org/map",
+    "html": "<p><a href=\"https://example.org/map\">https://example.org/map</a></p>",
+    "warnings": [
+      "IMAGE_AS_LINK"
+    ]
+  },
+  {
+    "name": "decode a destination once",
+    "input": "[link](https://example.org/a\\_b?x=1&amp;y=2)",
+    "text": "link (https://example.org/a_b?x=1&y=2)",
+    "html": "<p><a href=\"https://example.org/a_b?x=1&amp;y=2\">link</a></p>",
+    "warnings": []
+  },
+  {
+    "name": "escape and reference are decoded once",
+    "input": "\\&amp; &#38;lt;",
+    "text": "&amp; &lt;",
+    "html": "<p>&amp;amp; &amp;lt;</p>",
+    "warnings": []
+  },
+  {
+    "name": "missing authority",
+    "input": "[link](https:///host)",
+    "text": "link",
+    "html": "<p>link</p>",
+    "warnings": [
+      "LINK_OMITTED"
+    ]
+  },
+  {
+    "name": "mail with authority",
+    "input": "[link](mailto://host)",
+    "text": "link",
+    "html": "<p>link</p>",
+    "warnings": [
+      "LINK_OMITTED"
+    ]
+  },
+  {
+    "name": "Prohibited numeric character references",
+    "input": "&#0000065; &#127; &#128; &#12; &#xFDD0;",
+    "text": "A � � � �",
+    "html": "<p>A � � � �</p>",
+    "warnings": []
+  },
+  {
+    "name": "Script URI is omitted",
+    "input": "[label](javascript:example)",
+    "text": "label",
+    "html": "<p>label</p>",
+    "warnings": [
+      "LINK_OMITTED"
+    ]
+  },
+  {
+    "name": "Single tilde deletion",
+    "input": "Use ~old~ here.",
+    "text": "Use old here.",
+    "html": "<p>Use <del>old</del> here.</p>",
+    "warnings": [],
+    "textWarnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "Raw preformatted block keeps the closing line",
+    "input": "<pre>\nexample\n</pre>",
+    "text": "<pre>\nexample\n</pre>",
+    "html": "&lt;pre&gt;\nexample\n&lt;/pre&gt;",
+    "warnings": [
+      "RAW_HTML_LITERAL"
+    ]
+  }
+]

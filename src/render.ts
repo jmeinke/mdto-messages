@@ -38,6 +38,7 @@ export interface Document {
 class Renderer {
   readonly warnings = new Set<Warning>();
   readonly rich: boolean;
+  readonly mobileChat: boolean;
   readonly doubled: boolean;
   readonly markers: boolean;
   readonly bold: string;
@@ -49,6 +50,7 @@ class Renderer {
     readonly policy: Policy,
   ) {
     this.rich = ["html", "email", "teams", "slack"].includes(target);
+    this.mobileChat = target === "whatsapp" || target === "google-chat";
     this.doubled = target === "discord" || target === "telegram";
     this.markers =
       this.doubled ||
@@ -197,10 +199,11 @@ class Renderer {
         const display = displayLink(authored, href);
         if (!label.text || label.text === authored) label = literal(display);
         const result = wrap("a", label, { url: href });
-        result.text =
-          label.text === display
-            ? label.text
+        if (label.text !== display) {
+          result.text = this.mobileChat && /^https?:/i.test(href)
+            ? label.text + ": " + display
             : label.text + " (" + display + ")";
+        }
         return result;
       }
       case "list": {
@@ -265,16 +268,15 @@ class Renderer {
     const repeatedLabels =
       header.reduce((n, cell) => n + cell.text.length, 0) * rows.length;
     if (repeatedLabels > 262144) throw new ConversionError("LIMIT");
-    const cards = rows.map((row) =>
-      row
-        .map(
-          (cell, i) =>
-            (header[i]?.text || "Column " + (i + 1)) + ": " + cell.text,
-        )
-        .join("\n"),
-    );
+    const cards = rows.map((row) => {
+      const fields = row.map((cell, i) => {
+        const label = header[i]?.text || "Column " + (i + 1);
+        return label + ": " + (this.mobileChat && !cell.text ? "—" : cell.text);
+      });
+      return this.mobileChat ? "- " + fields.join(" · ") : fields.join("\n");
+    });
     const text = cards.length
-      ? cards.join("\n\n")
+      ? cards.join(this.mobileChat ? "\n" : "\n\n")
       : header.map((h) => h.text).join(" | ");
     if (this.target === "slack") {
       const lines = text.split("\n");

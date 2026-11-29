@@ -723,5 +723,37 @@
       }
     ],
     "warnings": []
+  },
+  {
+    "name": "whatsapp body uses draft table and link layout",
+    "target": "whatsapp",
+    "input": "| Plan | Price | Owner |\n| --- | --- | --- |\n| Pro | 12 | Sam |\n| Free | 0 | |\n\n[Docs](https://example.org/a)",
+    "messages": [
+      {
+        "messaging_product": "whatsapp",
+        "type": "text",
+        "text": {
+          "body": "- Plan: Pro · Price: 12 · Owner: Sam\n- Plan: Free · Price: 0 · Owner: —\n\nDocs: https://example.org/a",
+          "preview_url": false
+        }
+      }
+    ],
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "google-chat body uses draft table and link layout",
+    "target": "google-chat",
+    "input": "| Plan | Price | Owner |\n| --- | --- | --- |\n| Pro | 12 | Sam |\n| Free | 0 | |\n\n[Docs](https://example.org/a)",
+    "messages": [
+      {
+        "text": "- Plan: Pro · Price: 12 · Owner: Sam\n- Plan: Free · Price: 0 · Owner: —\n\nDocs: https://example.org/a",
+        "markupSyntax": "MARKUP_SYNTAX_CHAT"
+      }
+    ],
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
   }
 ]

@@ -149,6 +149,10 @@ func displayDestination(authored, ascii string) string {
 	return scheme + "://" + display + rest[len(host):]
 }
 
+func (r *renderer) mobileChat() bool {
+	return r.target == WhatsApp || r.target == GoogleChat
+}
+
 func (r *renderer) link(label fragment, authored string) (fragment, error) {
 	href := normalizeDestination(authored)
 	if !allowedDestination(href) {
@@ -162,7 +166,11 @@ func (r *renderer) link(label fragment, authored string) (fragment, error) {
 		label = literal(display)
 	}
 	if label.text != display {
-		label.text += " (" + display + ")"
+		if r.mobileChat() && !strings.HasPrefix(strings.ToLower(href), "mailto:") {
+			label.text += ": " + display
+		} else {
+			label.text += " (" + display + ")"
+		}
 	}
 	return element(&documentNode{Kind: "a", URL: href}, label), nil
 }
@@ -213,7 +221,11 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 				if j < len(labels) && labels[j] != "" {
 					label = labels[j]
 				}
-				lines = append(lines, label+": "+c.text)
+				value := c.text
+				if r.mobileChat() && value == "" {
+					value = "—"
+				}
+				lines = append(lines, label+": "+value)
 			}
 		}
 		tr := wrap("tr", join(cells, ""))
@@ -221,10 +233,18 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 			header = append(header, tr)
 		} else {
 			body = append(body, tr)
-			cards = append(cards, strings.Join(lines, "\n"))
+			if r.mobileChat() {
+				cards = append(cards, "- "+strings.Join(lines, " · "))
+			} else {
+				cards = append(cards, strings.Join(lines, "\n"))
+			}
 		}
 	}
-	s := strings.Join(cards, "\n\n")
+	separator := "\n\n"
+	if r.mobileChat() {
+		separator = "\n"
+	}
+	s := strings.Join(cards, separator)
 	if len(cards) == 0 {
 		s = strings.Join(labels, " | ")
 	}

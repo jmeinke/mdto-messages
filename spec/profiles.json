@@ -160,5 +160,111 @@
     "warnings": [
       "TABLE_AS_ROWS"
     ]
+  },
+  {
+    "name": "Whole website example: whatsapp",
+    "input": "## Saturday meetup\n\n**Meet at 10:00.** Bring *comfortable shoes*.\n\n- Water\n- A light jacket\n\n| Stop | Time |\n| --- | --- |\n| Station | 10:00 |\n| Cafe | 12:30 |",
+    "target": "whatsapp",
+    "text": "*Saturday meetup*\n\n*Meet at 10:00.* Bring _comfortable shoes_.\n\n- Water\n- A light jacket\n\n- Stop: Station · Time: 10:00\n- Stop: Cafe · Time: 12:30",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT",
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "Whole website example: google-chat",
+    "input": "## Project update\n\nThe launch is **on track**. *Please review* the checklist.\n\n- Confirm the release date\n- Share the update",
+    "target": "google-chat",
+    "text": "*Project update*\n\nThe launch is *on track*. _Please review_ the checklist.\n\n- Confirm the release date\n- Share the update",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "Whole website example: email-home",
+    "input": "## A quick update\n\nThe next session is **confirmed**.\n\n- Date: Friday\n- Time: 10:00\n\n| Topic | Duration |\n| --- | --- |\n| Introduction | 10 minutes |\n| Discussion | 20 minutes |\n\n[Session details](https://example.com/session)",
+    "target": "email",
+    "text": "A quick update\n\nThe next session is confirmed.\n\n- Date: Friday\n- Time: 10:00\n\nTopic: Introduction\nDuration: 10 minutes\n\nTopic: Discussion\nDuration: 20 minutes\n\nSession details (https://example.com/session)",
+    "html": "<h2>A quick update</h2><p>The next session is <strong>confirmed</strong>.</p><ul><li>Date: Friday</li><li>Time: 10:00</li></ul><table><thead><tr><th>Topic</th><th>Duration</th></tr></thead><tbody><tr><td>Introduction</td><td>10 minutes</td></tr><tr><td>Discussion</td><td>20 minutes</td></tr></tbody></table><p><a href=\"https://example.com/session\">Session details</a></p>",
+    "warnings": []
+  },
+  {
+    "name": "Whole website example: plaintext-home",
+    "input": "## Application summary\n\nI work on **accessible tools** and *clear documentation*.\n\n- Product development\n- Technical writing\n\n[Portfolio](https://example.com/portfolio)",
+    "target": "plaintext",
+    "text": "Application summary\n\nI work on accessible tools and clear documentation.\n\n- Product development\n- Technical writing\n\nPortfolio (https://example.com/portfolio)",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "whatsapp wide table and named link",
+    "target": "whatsapp",
+    "input": "| Plan | Price | Owner |\n| --- | --- | --- |\n| Pro | 12 | Sam |\n| Free | 0 | |\n\n[Docs](https://example.org/a)",
+    "text": "- Plan: Pro · Price: 12 · Owner: Sam\n- Plan: Free · Price: 0 · Owner: —\n\nDocs: https://example.org/a",
+    "html": null,
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "google-chat wide table and named link",
+    "target": "google-chat",
+    "input": "| Plan | Price | Owner |\n| --- | --- | --- |\n| Pro | 12 | Sam |\n| Free | 0 | |\n\n[Docs](https://example.org/a)",
+    "text": "- Plan: Pro · Price: 12 · Owner: Sam\n- Plan: Free · Price: 0 · Owner: —\n\nDocs: https://example.org/a",
+    "html": null,
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "Duplicate and missing headers retain column positions",
+    "target": "whatsapp",
+    "input": "| Name | Name | |\n|---|---|---|\n| 東 | 😀 | 0 |",
+    "text": "- Name: 東 · Name: 😀 · Column 3: 0",
+    "html": null,
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "Header-only mobile table",
+    "target": "google-chat",
+    "input": "| A | B |\n|---|---|",
+    "text": "A | B",
+    "html": null,
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "Mail addresses and literal web destinations",
+    "target": "whatsapp",
+    "input": "[Mail](mailto:a@example.org) and <https://example.org/a_b>.",
+    "text": "Mail (mailto:a@example.org) and https://example.org/a_b.",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "Validated image destination and rejected relative link",
+    "target": "google-chat",
+    "input": "![map](https://example.org/map) and [manual](/guide)",
+    "text": "map: https://example.org/map and manual",
+    "html": null,
+    "warnings": [
+      "IMAGE_AS_LINK",
+      "LINK_OMITTED"
+    ]
+  },
+  {
+    "name": "Chat link keeps path escapes and mixed-script host protection",
+    "target": "whatsapp",
+    "input": "[Docs](https://müllеr.de/a%2Fb?x=1&amp;y=2)",
+    "text": "Docs: https://xn--mllr-0ra660c.de/a%2Fb?x=1&y=2",
+    "html": null,
+    "warnings": []
   }
 ]

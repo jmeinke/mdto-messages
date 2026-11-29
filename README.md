@@ -17,16 +17,14 @@ The [Google Chat converter](https://mdtochat.com/google-chat), [email converter]
 
 ## Get started
 
-The current source is available on GitHub. These commands work before the first npm or PyPI publication.
-
-For reproducible source installs, replace `main` in the Go and Python commands with a full commit SHA. For npm, check out the same revision before building the tarball.
+Version 0.1.0 uses the following install commands once published. To try the source before publication, see the [release guide](docs/release.md).
 
 ### Go
 
 From a module using Go 1.26 or newer, run:
 
 ```sh
-go get github.com/jmeinke/mdto-messages@main
+go get github.com/jmeinke/mdto-messages@v0.1.0
 ```
 
 ```go
@@ -44,7 +42,7 @@ fmt.Println(draft.Text) // *Ship* today
 Install into a Python 3.10+ environment:
 
 ```sh
-python -m pip install 'mdto-messages @ git+https://github.com/jmeinke/mdto-messages.git@main#subdirectory=packages/python'
+python -m pip install mdto-messages==0.1.0
 ```
 
 ```python
@@ -56,17 +54,11 @@ body = to_messages("**Ship** today", "telegram").messages[0]
 
 ### TypeScript and JavaScript
 
-Build an npm tarball once from the checkout, then install the tarball in your application. Use Node 20.19 or newer.
+Use Node.js 20.19 or newer.
 
 ```sh
-git clone https://github.com/jmeinke/mdto-messages.git
-cd mdto-messages
-npm ci --ignore-scripts
-npm run build
-npm pack --ignore-scripts
+npm install mdto-messages@0.1.0
 ```
-
-From your application, run `npm install /path/to/mdto-messages/mdto-messages-0.1.0.tgz`.
 
 ```js
 import { convert, toMessages } from "mdto-messages";

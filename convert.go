@@ -159,20 +159,24 @@ func (r *renderer) link(label fragment, authored string) (fragment, error) {
 		return label, r.warn("LINK_OMITTED")
 	}
 	if containsLink(label.nodes) {
+		endsInWebLink := label.endsInWebLink
 		label = literal(label.text)
+		label.endsInWebLink = endsInWebLink
 	}
 	display := displayDestination(authored, href)
 	if label.text == "" || label.text == authored && display != authored {
 		label = literal(display)
 	}
+	scheme, _, _ := strings.Cut(href, ":")
+	web := r.mobileChat() && (strings.EqualFold(scheme, "http") || strings.EqualFold(scheme, "https"))
 	if label.text != display {
-		scheme, _, _ := strings.Cut(href, ":")
-		if r.mobileChat() && (strings.EqualFold(scheme, "http") || strings.EqualFold(scheme, "https")) {
-			label.text += ": " + display
+		if web {
+			label.text += linkBoundary(label.endsInWebLink, ":") + ": " + display
 		} else {
 			label.text += " (" + display + ")"
 		}
 	}
+	label.endsInWebLink = web
 	return element(&documentNode{Kind: "a", URL: href}, label), nil
 }
 func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
@@ -220,7 +224,7 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 			if i > 0 {
 				label := "Column " + strconv.Itoa(j+1)
 				if j < len(labels) && labels[j] != "" {
-					label = labels[j]
+					label = labels[j] + linkBoundary(head[j].endsInWebLink, ":")
 				}
 				value := c.text
 				if r.mobileChat() && value == "" {
@@ -453,8 +457,9 @@ func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
 func (r *renderer) styled(tag, delimiter string, p fragment, loss bool) (fragment, error) {
 	p = wrap(tag, p)
-	if r.marker != "" {
-		p.text = delimiter + p.text + delimiter
+	if r.marker != "" && delimiter != "" {
+		p.text = delimiter + p.text + linkBoundary(p.endsInWebLink, delimiter) + delimiter
+		p.endsInWebLink = false
 	}
 	if loss {
 		return p, r.warn("FORMAT_AS_TEXT")

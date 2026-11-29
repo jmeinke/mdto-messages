@@ -755,5 +755,33 @@
     "warnings": [
       "TABLE_AS_ROWS"
     ]
+  },
+  {
+    "name": "whatsapp separates link destinations before punctuation and styling",
+    "target": "whatsapp",
+    "input": "See [Details](https://example.org/start).\n\n**[More](https://example.org/next)**",
+    "messages": [
+      {
+        "messaging_product": "whatsapp",
+        "type": "text",
+        "text": {
+          "body": "See Details: https://example.org/start .\n\n*More: https://example.org/next *",
+          "preview_url": false
+        }
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "google-chat separates link destinations before punctuation and styling",
+    "target": "google-chat",
+    "input": "See [Details](https://example.org/start).\n\n**[More](https://example.org/next)**",
+    "messages": [
+      {
+        "text": "See Details: https://example.org/start .\n\n*More: https://example.org/next *",
+        "markupSyntax": "MARKUP_SYNTAX_CHAT"
+      }
+    ],
+    "warnings": []
   }
 ]

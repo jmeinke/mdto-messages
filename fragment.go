@@ -4,14 +4,17 @@ import (
 	"html"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // A fragment holds the target's text and the semantic nodes from which rich
 // output is serialized. htmlUnits tracks the existing escaped-output budget.
 type fragment struct {
-	text      string
-	nodes     []*documentNode
-	htmlUnits int
+	text          string
+	nodes         []*documentNode
+	htmlUnits     int
+	endsInWebLink bool
 }
 
 var textEscape = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
@@ -28,14 +31,30 @@ func literal(s string) fragment {
 	}
 }
 
+func linkBoundary(endsInWebLink bool, next string) string {
+	if endsInWebLink && next != "" {
+		ch, _ := utf8.DecodeRuneInString(next)
+		if !unicode.IsSpace(ch) && ch != '\uFEFF' {
+			return " "
+		}
+	}
+	return ""
+}
+
 func join(parts []fragment, sep string) fragment {
 	var text strings.Builder
 	var result fragment
 	for i, part := range parts {
-		if i > 0 {
+		if i > 0 && sep != "" {
+			text.WriteString(linkBoundary(result.endsInWebLink, sep))
+			result.endsInWebLink = false
 			text.WriteString(sep)
 		}
-		text.WriteString(part.text)
+		if part.text != "" {
+			text.WriteString(linkBoundary(result.endsInWebLink, part.text))
+			text.WriteString(part.text)
+			result.endsInWebLink = part.endsInWebLink
+		}
 		result.nodes = append(result.nodes, part.nodes...)
 		result.htmlUnits += part.htmlUnits
 	}

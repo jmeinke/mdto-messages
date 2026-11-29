@@ -9,6 +9,7 @@ export interface Fragment {
   text: string;
   nodes: DocumentNode[];
   htmlSize: number;
+  endsInWebLink?: boolean;
 }
 const escape = (s: string) =>
   s
@@ -51,6 +52,7 @@ export function wrap(
   const node = { kind, ...attributes, children: part.nodes };
   return {
     text: part.text,
+    endsInWebLink: part.endsInWebLink,
     nodes: [node],
     htmlSize:
       part.htmlSize +
@@ -58,10 +60,24 @@ export function wrap(
       (voidElement(kind) ? 0 : kind.length + 3),
   };
 }
+export function linkBoundary(endsInWebLink: boolean | undefined, next: string): string {
+  return endsInWebLink && /^[^\p{White_Space}\uFEFF]/u.test(next) ? " " : "";
+}
+
 export function join(parts: Fragment[], sep = ""): Fragment {
   const nodes: DocumentNode[] = [];
   let htmlSize = 0;
-  for (const part of parts) {
+  const text: string[] = [];
+  let endsInWebLink = false;
+  for (const [i, part] of parts.entries()) {
+    if (i && sep) {
+      text.push(linkBoundary(endsInWebLink, sep), sep);
+      endsInWebLink = false;
+    }
+    if (part.text) {
+      text.push(linkBoundary(endsInWebLink, part.text), part.text);
+      endsInWebLink = !!part.endsInWebLink;
+    }
     htmlSize += part.htmlSize;
     for (const node of part.nodes) {
       const last = nodes[nodes.length - 1];
@@ -70,7 +86,7 @@ export function join(parts: Fragment[], sep = ""): Fragment {
       else nodes.push(node);
     }
   }
-  return { text: parts.map((p) => p.text).join(sep), nodes, htmlSize };
+  return { text: text.join(""), endsInWebLink, nodes, htmlSize };
 }
 export function contains(nodes: DocumentNode[], kind: string): boolean {
   return nodes.some((n) => n.kind === kind || contains(n.children, kind));

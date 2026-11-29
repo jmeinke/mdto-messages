@@ -12,6 +12,7 @@ import {
 } from "./api.js";
 import {
   contains,
+  linkBoundary,
   html,
   join,
   literal,
@@ -152,7 +153,8 @@ class Renderer {
             del: this.doubled ? "~~" : "~",
             strong: this.bold,
           }[t.type];
-          value.text = delimiter + value.text + delimiter;
+          value.text = delimiter + value.text + linkBoundary(value.endsInWebLink, delimiter) + delimiter;
+          value.endsInWebLink = false;
         }
         return value;
       }
@@ -162,8 +164,10 @@ class Renderer {
         if (
           this.markers &&
           !(t.tokens.length === 1 && t.tokens[0].type === "strong")
-        )
-          value.text = this.bold + value.text + this.bold;
+        ) {
+          value.text = this.bold + value.text + linkBoundary(value.endsInWebLink, this.bold) + this.bold;
+          value.endsInWebLink = false;
+        }
         return value;
       }
       case "paragraph":
@@ -190,7 +194,7 @@ class Renderer {
         let label = angleLink ? literal(t.text) : children(t.tokens);
         const authored = angleLink ? t.href : decodeReferences(t.href);
         const href = normalizeLink(authored);
-        if (contains(label.nodes, "a")) label = literal(label.text);
+        if (contains(label.nodes, "a")) label = { ...literal(label.text), endsInWebLink: label.endsInWebLink };
         if (t.type === "image") this.warn("IMAGE_AS_LINK");
         if (!href) {
           this.warn("LINK_OMITTED");
@@ -201,9 +205,10 @@ class Renderer {
         const result = wrap("a", label, { url: href });
         if (label.text !== display) {
           result.text = this.mobileChat && /^https?:/i.test(href)
-            ? label.text + ": " + display
+            ? label.text + linkBoundary(label.endsInWebLink, ":") + ": " + display
             : label.text + " (" + display + ")";
         }
+        result.endsInWebLink = this.mobileChat && /^https?:/i.test(href);
         return result;
       }
       case "list": {
@@ -271,7 +276,7 @@ class Renderer {
     const cards = rows.map((row) => {
       const fields = row.map((cell, i) => {
         const label = header[i]?.text || "Column " + (i + 1);
-        return label + ": " + (this.mobileChat && !cell.text ? "—" : cell.text);
+        return label + linkBoundary(header[i]?.endsInWebLink, ":") + ": " + (this.mobileChat && !cell.text ? "—" : cell.text);
       });
       return this.mobileChat ? "- " + fields.join(" · ") : fields.join("\n");
     });

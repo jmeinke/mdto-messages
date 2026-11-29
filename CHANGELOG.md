@@ -5,7 +5,7 @@ This project follows Semantic Versioning. During 0.x, a minor version may change
 ## Unreleased (planned 0.3.0)
 
 - WhatsApp and Google Chat render each table row as one bullet, for example `- Plan: Pro · Price: 12`. Every field retains its header. Empty values display as an em dash.
-- In those two targets, named HTTP(S) links and linked image descriptions render as `Label: URL`. The existing link validation and international hostname rules apply.
+- In those two targets, named HTTP(S) links and linked image descriptions render as `Label: URL`. A space separates the rendered URL from immediately following text or a closing formatting marker. The existing link validation and international hostname rules apply.
 - The same text changes appear in WhatsApp Cloud and Google Chat message bodies. Update snapshots and check near-limit messages against the new text length. Strict mode continues to report table formatting loss.
 
 ## [0.2.0](https://github.com/jmeinke/mdto-messages/releases/tag/v0.2.0) - 2026-11-29

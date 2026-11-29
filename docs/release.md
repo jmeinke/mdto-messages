@@ -12,7 +12,7 @@ Use a tag such as `v0.1.0-rc.1` with npm version `0.1.0-rc.1` and Python version
 
 Both GitHub environments require approval from `jmeinke` and accept deployment tags matching `v*`. Register the repository `jmeinke/mdto-messages`, workflow filename `publish.yml` and the matching environment (`npm` or `pypi`) in the respective registry account. PyPI accepts a pending publisher for a new project. A GitHub environment alone does not grant a registry publishing identity.
 
-Before a stable tag, verify that the package names, registry READMEs and version badges resolve for the intended release, update the source README with the published versions, and install all three packages from fresh consumer projects.
+In the commit for a stable tag, replace the unreleased changelog heading with a linked version and its actual release date, for example `## [0.2.0](https://github.com/jmeinke/mdto-messages/releases/tag/v0.2.0) - YYYY-MM-DD`. Before a stable tag, verify that the package names, registry READMEs and version badges resolve for the intended release, update the source README with the published versions, and install all three packages from fresh consumer projects.
 
 ## Maintainer checks
 
@@ -20,20 +20,7 @@ Before merging the release PR, verify the author email in GitHub's squash-merge 
 
 The first npm upload used staged publishing. For subsequent releases, configure npm's GitHub Actions trusted publisher with owner `jmeinke`, repository `mdto-messages`, workflow `publish.yml` and environment `npm`. Verify that the workflow has permission for direct publication. Select the tagged commit when starting the workflow. After publication, verify npm's provenance link, PyPI's file attestations and a fresh Go install with default checksum verification. A signature alone does not identify the build workflow.
 
-Create a draft GitHub Release from the published tag and the corresponding dated changelog section. From a clean checkout of that exact tag with Node 24 and Python 3.12, generate and attach the two CycloneDX files before publishing the release:
-
-```sh
-set -eu
-test -z "$(git status --porcelain)"
-tag=$(git describe --tags --exact-match HEAD)
-assets=$(mktemp -d)
-npm ci --ignore-scripts
-uv sync --project packages/python --frozen --python 3.12
-go mod download
-packages/python/.venv/bin/python scripts/inventory.py > "$assets/runtime-sbom.json"
-npm sbom --package-lock-only --sbom-format=cyclonedx > "$assets/sbom.json"
-gh release upload "$tag" "$assets/runtime-sbom.json" "$assets/sbom.json"
-```
+Create a draft GitHub Release for the exact tag using the dated changelog section before dispatching the npm workflow. The npm dispatch generates and validates both CycloneDX inventories and attaches them to the draft before publishing to npm. A retry replaces the two draft assets. Publish the GitHub Release once both registry packages are verified.
 
 Verify the three public installation examples before announcing the release.
 

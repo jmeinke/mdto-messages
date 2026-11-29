@@ -336,19 +336,19 @@ func singleMessage(input string, target Target, opts Options) (Batch, error) {
 }
 
 // ToMessages builds provider-specific API bodies for target.
-func ToMessages(input string, target Target) (Batch, error) {
-	return ToMessagesWith(input, target, Options{})
+func ToMessages(markdown string, target Target) (Batch, error) {
+	return ToMessagesWith(markdown, target, Options{})
 }
 
 // ToMessagesWith builds provider-specific bodies using the supplied options.
-func ToMessagesWith(input string, target Target, options Options) (Batch, error) {
+func ToMessagesWith(markdown string, target Target, options Options) (Batch, error) {
 	opts, err := options.validated()
 	if err != nil {
 		return Batch{}, err
 	}
 	switch target {
 	case "whatsapp", "viber", "threema", "teams", "google-chat":
-		return singleMessage(input, target, opts)
+		return singleMessage(markdown, target, opts)
 	}
 
 	limits := map[Target]int{"telegram": 4096, "slack": 3000, "discord": 1000}
@@ -356,7 +356,7 @@ func ToMessagesWith(input string, target Target, options Options) (Batch, error)
 	if !ok {
 		return Batch{}, fmt.Errorf("%w %q: expected whatsapp, google-chat, slack, telegram, discord, threema, viber or teams", ErrUnknownTarget, target)
 	}
-	doc, e := parseDocument(input, opts)
+	doc, e := parseDocument(markdown, opts)
 	if e != nil {
 		return Batch{}, e
 	}
@@ -397,7 +397,7 @@ func ToMessagesWith(input string, target Target, options Options) (Batch, error)
 		if plainOptions.Policy == Strict {
 			plainOptions.Policy = Readable
 		}
-		plain, e := ConvertWith(input, Plaintext, plainOptions)
+		plain, e := ConvertWith(markdown, Plaintext, plainOptions)
 		if e != nil {
 			return Batch{}, e
 		}

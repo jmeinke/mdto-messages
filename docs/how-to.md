@@ -43,4 +43,4 @@ Readable output retains useful text when a destination cannot reproduce a featur
 
 ## Try the browser example offline
 
-From the checkout, run `npm ci --ignore-scripts` and `npm run build:example`. Open `examples/dist/browser.html` in a browser or copy that single file to another machine. It includes its JavaScript and needs no server or network access.
+From the checkout, run `npm ci --ignore-scripts` and `npm run build:example`. Open `examples/dist/browser.html` in a browser or copy that single file to another machine. Select an email draft or a Telegram or Slack API body to inspect the result and its diagnostics. It includes its JavaScript and needs no server or network access.

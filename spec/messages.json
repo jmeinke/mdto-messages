@@ -1,5 +1,23 @@
 [
   {
+    "name": "Telegram counts flags, ZWJ sequences and combining marks in UTF-16",
+    "input": "🇩🇪 **👨‍👩‍👧‍👦é**",
+    "target": "telegram",
+    "messages": [
+      {
+        "text": "🇩🇪 👨‍👩‍👧‍👦é",
+        "entities": [
+          {
+            "type": "bold",
+            "offset": 5,
+            "length": 13
+          }
+        ]
+      }
+    ],
+    "warnings": []
+  },
+  {
     "name": "UTF-16 before and inside an entity",
     "input": "😀 **a😀b**",
     "target": "telegram",

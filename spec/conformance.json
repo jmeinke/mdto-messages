@@ -1,5 +1,20 @@
 [
   {
+    "name": "Nested quote retains safe text when a data link is omitted",
+    "input": "> > [Example](data:text/plain,hello) and <i>sample</i>",
+    "text": "Example and <i>sample</i>",
+    "html": "<blockquote><blockquote><p>Example and &lt;i&gt;sample&lt;/i&gt;</p></blockquote></blockquote>",
+    "warnings": [
+      "LINK_OMITTED",
+      "RAW_HTML_LITERAL"
+    ],
+    "textWarnings": [
+      "FORMAT_AS_TEXT",
+      "LINK_OMITTED",
+      "RAW_HTML_LITERAL"
+    ]
+  },
+  {
     "name": "headings and inline styles",
     "input": "# Plan\n\n**Ready** and *waiting*.",
     "text": "Plan\n\nReady and waiting.",

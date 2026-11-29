@@ -8,7 +8,7 @@ The registry publishing workflow is manually dispatched for one registry and a m
 
 ## Stable release
 
-1. Update the version fields, lockfiles and install examples. Date the changelog and link its version heading to the upcoming GitHub Release. From fresh consumer projects, test the local npm tarball, Python wheel and Go module checkout.
+1. Update the version fields and lockfiles. Date the changelog and link its version heading to the upcoming GitHub Release. From fresh consumer projects, test the local npm tarball, Python wheel and Go module checkout.
 2. Wait for the release PR checks and squash-merge with the maintainer's GitHub noreply address. Check the merge author and verify that the tree on `main` matches the tested head.
 3. Create the root version tag on the verified merge commit and push it. Go consumers can now install that tag. Create a draft GitHub Release for the tag using the dated changelog section.
 4. Dispatch `publish.yml` at the tag for npm and for PyPI. Approve the corresponding GitHub environments. The npm dispatch first attaches the two CycloneDX inventories to the draft. If a post-publication check fails, check whether the registry already serves the version before retrying.

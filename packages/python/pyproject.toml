@@ -23,7 +23,7 @@ classifiers = [
 dependencies = [
     "idna>=3.10,<4",
     "markdown-it-py>=4.3.0,<5",
-    "mdit-py-plugins>=0.6.1,<0.7",
+    "mdit-py-plugins>=0.6.1,<0.8",
 ]
 
 [project.urls]

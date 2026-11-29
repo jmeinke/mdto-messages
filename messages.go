@@ -13,35 +13,30 @@ import (
 	"unicode/utf8"
 )
 
-// Node describes one semantic element in a parsed document.
-type Node struct {
-	Kind     string  `json:"kind"`
-	Children []*Node `json:"children"`
-	Text     *string `json:"text,omitempty"`
-	URL      string  `json:"url,omitempty"`
-	Start    *int    `json:"start,omitempty"`
+// documentNode describes one semantic element in a parsed document.
+type documentNode struct {
+	Kind     string          `json:"kind"`
+	Children []*documentNode `json:"children"`
+	Text     *string         `json:"text,omitempty"`
+	URL      string          `json:"url,omitempty"`
+	Start    *int            `json:"start,omitempty"`
 }
 
-// Document is the portable v1 semantic projection.
-type Document struct {
-	Version  int      `json:"version"`
-	Root     *Node    `json:"root"`
-	Warnings []string `json:"warnings"`
+// document is the portable v1 semantic projection.
+type document struct {
+	Version  int           `json:"version"`
+	Root     *documentNode `json:"root"`
+	Warnings []string      `json:"warnings"`
 }
 
-// ParseDocument returns a provider-independent tree and its warning codes.
-func ParseDocument(input string) (Document, error) {
-	return ParseDocumentWith(input, Options{})
-}
-
-// ParseDocumentWith parses the input using the supplied options.
-func ParseDocumentWith(input string, options Options) (Document, error) {
+// parseDocument produces the semantic tree used to build message bodies.
+func parseDocument(input string, options Options) (document, error) {
 	value, r, err := renderDocument(input, HTML, options)
 	if err != nil {
-		return Document{}, err
+		return document{}, err
 	}
-	root := &Node{Kind: "document", Children: normalizeNodes(value.nodes)}
-	return Document{Version: 1, Root: root, Warnings: r.warnings}, nil
+	root := &documentNode{Kind: "document", Children: normalizeNodes(value.nodes)}
+	return document{Version: 1, Root: root, Warnings: r.warnings}, nil
 }
 
 // Entity is a Telegram formatting range in UTF-16 units.
@@ -84,7 +79,7 @@ func (s *stream) add(text string) {
 	}
 	s.out.WriteString(text)
 }
-func (s *stream) visit(n *Node, pre bool) {
+func (s *stream) visit(n *documentNode, pre bool) {
 	if s.err != nil {
 		return
 	}
@@ -108,7 +103,7 @@ func (s *stream) visit(n *Node, pre bool) {
 		return
 	case "table":
 		s.table = true
-		var rows []*Node
+		var rows []*documentNode
 		for _, sec := range n.Children {
 			rows = append(rows, sec.Children...)
 		}
@@ -361,7 +356,7 @@ func ToMessagesWith(input string, target Target, options Options) (Batch, error)
 	if !ok {
 		return Batch{}, fmt.Errorf("%w %q: expected whatsapp, google-chat, slack, telegram, discord, threema, viber or teams", ErrUnknownTarget, target)
 	}
-	doc, e := ParseDocumentWith(input, opts)
+	doc, e := parseDocument(input, opts)
 	if e != nil {
 		return Batch{}, e
 	}

@@ -1,15 +1,11 @@
 {
   "name": "mdto-messages",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    },
-    "./buffer": {
-      "types": "./dist/buffer.d.ts",
-      "import": "./dist/buffer.js"
     }
   },
   "types": "./dist/index.d.ts",
@@ -21,7 +17,7 @@
     "docs/licenses/entities.txt"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node -e \"require('node:fs').rmSync('dist', {recursive: true, force: true})\" && tsc -p tsconfig.json",
     "test": "npm run build && node --test",
     "prepack": "npm run build",
     "build:example": "npm run build && node scripts/build-browser-example.mjs"

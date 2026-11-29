@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { diagnostics, toMessages, parseDocument } from "../dist/index.js";
+import { convert, diagnostics, toMessages } from "mdto-messages";
+import { parseDocument } from "../dist/render.js";
 const fixtures = JSON.parse(
   readFileSync(new URL("../spec/messages.json", import.meta.url)),
 );
@@ -35,7 +36,6 @@ test("document nodes carry semantic links and literal Unicode", () => {
 const profiles = JSON.parse(
   readFileSync(new URL("../spec/profiles.json", import.meta.url)),
 );
-import { convert } from "../dist/index.js";
 for (const f of profiles)
   test(f.name, () => {
     const run = () => convert(f.input, f.target, { policy: f.policy });
@@ -51,24 +51,6 @@ for (const f of profiles)
       f.warnings,
     );
   });
-import { DraftBuffer } from "../dist/buffer.js";
-test("all chunk boundaries preserve Unicode and Markdown", () => {
-  const md = "👩🏽‍💻 **hello** — [docs](https://example.org)";
-  const bytes = new TextEncoder().encode(md);
-  for (let i = 0; i <= bytes.length; i++) {
-    const buf = new DraftBuffer();
-    buf.append(bytes.slice(0, i));
-    buf.append(bytes.slice(i));
-    const dest = "html";
-    assert.deepEqual(buf.finish(dest), convert(md, dest));
-    assert.throws(() => buf.append(bytes), { code: "INVALID_INPUT" });
-  }
-  const invalid = new DraftBuffer();
-  invalid.append(Uint8Array.of(255));
-  assert.throws(() => invalid.finish("html"), {
-    code: "INVALID_INPUT",
-  });
-});
 test("single-body adapters enforce byte and Unicode-unit limits", () => {
   assert.throws(() => toMessages("😀".repeat(876), "threema"), {
     code: "LIMIT",
@@ -129,15 +111,12 @@ test("semantic text normalizes CR and CRLF from character references", () => {
     .children[0].children;
   assert.equal(node.text, "left\nmiddle\nright");
 });
-test("a leading Unicode BOM is ignored by direct and buffered conversions", () => {
+test("direct conversion ignores one leading Unicode BOM", () => {
   const destination = "whatsapp";
   for (const prefix of ["\uFEFF", "\uFEFF\uFEFF"]) {
     const input = prefix + "**hello**";
     const result = convert(input, destination);
     assert.equal(result.text, prefix.slice(1) + "*hello*");
-    const buffer = new DraftBuffer();
-    buffer.append(new TextEncoder().encode(input));
-    assert.deepEqual(buffer.finish(destination), result);
   }
 });
 test("Telegram enforces its entity budget at the boundary", () => {
@@ -424,4 +403,15 @@ test("Slack moves an intact small item and a scalar that cannot fit to a new bod
   assert.equal(batch.messages[2].text, "😀".repeat(100) + " (3/3)");
   const pair = toMessages(prefix + "\n\ntwo", "slack");
   assert.deepEqual(pair.messages.map(body => body.text), [prefix + " (1/2)", "two (2/2)"]);
+});
+
+test("the npm entry points expose conversion and keep document parsing internal", async () => {
+  const api = await import("mdto-messages");
+  assert.equal(typeof api.convert, "function");
+  assert.equal(typeof api.toMessages, "function");
+  assert.equal("parseDocument" in api, false);
+  assert.equal("DraftBuffer" in api, false);
+  await assert.rejects(import("mdto-messages/buffer"), {
+    code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
+  });
 });

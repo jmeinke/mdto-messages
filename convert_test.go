@@ -62,7 +62,7 @@ func FuzzConvert(f *testing.F) {
 			if html.HTML == nil || !utf8.ValidString(*html.HTML) {
 				t.Fatal("invalid HTML output encoding")
 			}
-			if _, e := ParseDocument(s); e != nil {
+			if _, e := parseDocument(s, Options{}); e != nil {
 				t.Fatalf("failed to project generated HTML: %v", e)
 			}
 		}
@@ -234,7 +234,7 @@ func TestNumericReferencesUsePortableScalars(t *testing.T) {
 	if err != nil || result.Text != strings.Repeat("�", 7) {
 		t.Fatalf("unexpected numeric reference result %q, %v", result.Text, err)
 	}
-	if _, err = ParseDocument("&#12;&#127;&#128;"); err != nil {
+	if _, err = parseDocument("&#12;&#127;&#128;", Options{}); err != nil {
 		t.Fatalf("numeric references must produce a valid semantic document: %v", err)
 	}
 }
@@ -291,7 +291,7 @@ func TestReviewStructureAndInputNormalization(t *testing.T) {
 			t.Errorf("BOM heading: %q, %v", got.Text, err)
 		}
 	}
-	doc, err := ParseDocument("A&#13;B")
+	doc, err := parseDocument("A&#13;B", Options{})
 	if err != nil || *doc.Root.Children[0].Children[0].Text != "A\nB" {
 		t.Errorf("carriage return in IR: %+v, %v", doc, err)
 	}
@@ -391,7 +391,7 @@ func TestInternationalDestination(t *testing.T) {
 		{"https://" + strings.Repeat("ä", 64) + ".de", ""},
 		{"https://müller.de:invalid", ""},
 	} {
-		d, err := ParseDocument("[Link](" + tc.input + ")")
+		d, err := parseDocument("[Link]("+tc.input+")", Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -429,7 +429,7 @@ func TestSemanticNodesAndHTMLBudgetMatch(t *testing.T) {
 			t.Errorf("%s: serialized %d units, accounted for %d", target, actual, value.htmlUnits)
 		}
 	}
-	doc, err := ParseDocument(input)
+	doc, err := parseDocument(input, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@ import (
 // output is serialized. htmlUnits tracks the existing escaped-output budget.
 type fragment struct {
 	text      string
-	nodes     []*Node
+	nodes     []*documentNode
 	htmlUnits int
 }
 
@@ -23,7 +23,7 @@ func literal(s string) fragment {
 	escapedUnits := units(s) + 4*strings.Count(s, "&") + 3*(strings.Count(s, "<")+strings.Count(s, ">"))
 	return fragment{
 		text:      s,
-		nodes:     []*Node{{Kind: "text", Text: &s, Children: []*Node{}}},
+		nodes:     []*documentNode{{Kind: "text", Text: &s, Children: []*documentNode{}}},
 		htmlUnits: escapedUnits,
 	}
 }
@@ -43,7 +43,7 @@ func join(parts []fragment, sep string) fragment {
 	return result
 }
 
-func opening(n *Node) string {
+func opening(n *documentNode) string {
 	switch {
 	case n.Kind == "a":
 		return "<a href=\"" + html.EscapeString(n.URL) + "\">"
@@ -54,12 +54,12 @@ func opening(n *Node) string {
 	}
 }
 
-func element(n *Node, part fragment) fragment {
+func element(n *documentNode, part fragment) fragment {
 	n.Children = part.nodes
 	if n.Children == nil {
-		n.Children = []*Node{}
+		n.Children = []*documentNode{}
 	}
-	part.nodes = []*Node{n}
+	part.nodes = []*documentNode{n}
 	part.htmlUnits += units(opening(n))
 	if n.Kind != "br" && n.Kind != "hr" {
 		part.htmlUnits += 3 + len(n.Kind)
@@ -67,9 +67,9 @@ func element(n *Node, part fragment) fragment {
 	return part
 }
 
-func wrap(tag string, part fragment) fragment { return element(&Node{Kind: tag}, part) }
+func wrap(tag string, part fragment) fragment { return element(&documentNode{Kind: tag}, part) }
 
-func containsLink(nodes []*Node) bool {
+func containsLink(nodes []*documentNode) bool {
 	for _, n := range nodes {
 		if n.Kind == "a" || containsLink(n.Children) {
 			return true
@@ -78,7 +78,7 @@ func containsLink(nodes []*Node) bool {
 	return false
 }
 
-func writeHTML(b *strings.Builder, nodes []*Node) {
+func writeHTML(b *strings.Builder, nodes []*documentNode) {
 	for _, n := range nodes {
 		if n.Kind == "text" {
 			textEscape.WriteString(b, *n.Text)
@@ -94,8 +94,8 @@ func writeHTML(b *strings.Builder, nodes []*Node) {
 
 // Markdown tokenizer boundaries are private. The portable document exposes
 // one node per contiguous text run, with normalized line endings.
-func normalizeNodes(nodes []*Node) []*Node {
-	out := make([]*Node, 0, len(nodes))
+func normalizeNodes(nodes []*documentNode) []*documentNode {
+	out := make([]*documentNode, 0, len(nodes))
 	for i := 0; i < len(nodes); {
 		n := nodes[i]
 		i++

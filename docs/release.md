@@ -20,7 +20,20 @@ Before merging the release PR, verify the author email in GitHub's squash-merge 
 
 The first npm upload used staged publishing. For subsequent releases, configure npm's GitHub Actions trusted publisher with owner `jmeinke`, repository `mdto-messages`, workflow `publish.yml` and environment `npm`. Verify that the workflow has permission for direct publication. Select the tagged commit when starting the workflow. After publication, verify npm's provenance link, PyPI's file attestations and a fresh Go install with default checksum verification. A signature alone does not identify the build workflow.
 
-Create a GitHub Release from the published tag and the corresponding dated changelog section. Verify the three public installation examples before announcing the release.
+Create a draft GitHub Release from the published tag and the corresponding dated changelog section. From a clean checkout of that exact tag with Node 24 and Python 3.12, generate and attach the two CycloneDX files before publishing the release:
+
+```sh
+set -eu
+tag=$(git describe --tags --exact-match HEAD)
+assets=$(mktemp -d)
+npm ci --ignore-scripts
+uv sync --project packages/python --frozen --python 3.12
+go mod download
+packages/python/.venv/bin/python scripts/inventory.py > "$assets/runtime-sbom.json"
+npm sbom --package-lock-only --sbom-format=cyclonedx > "$assets/sbom.json"
+gh release upload "$tag" "$assets/runtime-sbom.json" "$assets/sbom.json"
+```
+Verify the three public installation examples before announcing the release.
 
 Refresh the version-specific Slack notes in the guides and sync the website snapshot after publication.
 

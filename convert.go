@@ -164,7 +164,7 @@ func (r *renderer) link(label fragment, authored string) (fragment, error) {
 	if label.text != display {
 		label.text += " (" + display + ")"
 	}
-	return element(&Node{Kind: "a", URL: href}, label), nil
+	return element(&documentNode{Kind: "a", URL: href}, label), nil
 }
 func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 	if n.ChildCount() > 257 {
@@ -460,7 +460,7 @@ func renderItem(item *ast.ListItem, parts []fragment) fragment {
 }
 
 func renderList(list *ast.List, parts []fragment) fragment {
-	node := &Node{Kind: "ul"}
+	node := &documentNode{Kind: "ul"}
 	if list.IsOrdered() {
 		start := list.Start
 		node.Kind = "ol"

@@ -52,7 +52,7 @@ func slackInline(c chunk, entities []Entity) []SlackElement {
 	return elements
 }
 
-func slackSection(node *Node, kind string) (SlackElement, bool) {
+func slackSection(node *documentNode, kind string) (SlackElement, bool) {
 	var text stream
 	text.visit(node, false)
 	if text.err != nil || text.length == 0 {
@@ -65,7 +65,7 @@ func slackSection(node *Node, kind string) (SlackElement, bool) {
 	return SlackElement{Type: kind, Elements: slackInline(chunk{text: text.out.String()}, spans)}, true
 }
 
-func inlineOrParagraph(n *Node) bool {
+func inlineOrParagraph(n *documentNode) bool {
 	switch n.Kind {
 	case "text", "strong", "em", "a", "code", "del", "br", "p":
 		return true
@@ -74,7 +74,7 @@ func inlineOrParagraph(n *Node) bool {
 	}
 }
 
-func slackList(node *Node, depth int, out *[]SlackElement) bool {
+func slackList(node *documentNode, depth int, out *[]SlackElement) bool {
 	if depth > 8 {
 		return false
 	}
@@ -103,7 +103,7 @@ func slackList(node *Node, depth int, out *[]SlackElement) bool {
 		if item.Kind != "li" {
 			return false
 		}
-		var body, nested []*Node
+		var body, nested []*documentNode
 		for _, child := range item.Children {
 			if child.Kind == "ul" || child.Kind == "ol" {
 				nested = append(nested, child)
@@ -114,7 +114,7 @@ func slackList(node *Node, depth int, out *[]SlackElement) bool {
 			}
 			body = append(body, child)
 		}
-		entry, ok := slackSection(&Node{Kind: "li", Children: body}, "rich_text_section")
+		entry, ok := slackSection(&documentNode{Kind: "li", Children: body}, "rich_text_section")
 		if !ok {
 			return false
 		}
@@ -199,7 +199,7 @@ func (b *slackBatch) add(elements []SlackElement, text string) {
 	b.length += size
 }
 
-func flattenNode(node *Node) *stream {
+func flattenNode(node *documentNode) *stream {
 	text := new(stream)
 	text.visit(node, false)
 	return text
@@ -233,7 +233,7 @@ func (b *slackBatch) section(text *stream, kind string) {
 	}
 }
 
-func listSlice(node *Node, from, to int) *Node {
+func listSlice(node *documentNode, from, to int) *documentNode {
 	part := *node
 	part.Children = node.Children[from:to]
 	if part.Kind == "ol" {
@@ -243,7 +243,7 @@ func listSlice(node *Node, from, to int) *Node {
 	return &part
 }
 
-func (b *slackBatch) list(node *Node, text *stream) {
+func (b *slackBatch) list(node *documentNode, text *stream) {
 	var native []SlackElement
 	if !slackList(node, 0, &native) {
 		b.loss = true
@@ -287,7 +287,7 @@ func (b *slackBatch) list(node *Node, text *stream) {
 	emit(len(node.Children))
 }
 
-func slackMessages(doc Document, all *stream, policy Policy) (Batch, error) {
+func slackMessages(doc document, all *stream, policy Policy) (Batch, error) {
 	var b slackBatch
 	for _, node := range doc.Root.Children {
 		text := flattenNode(node)

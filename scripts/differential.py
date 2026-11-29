@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 
 root=Path(__file__).resolve().parents[1]
 python=os.environ.get("PYTHON",sys.executable)
@@ -49,9 +50,15 @@ inputs += [
 data=json.dumps(inputs)
 def run(cmd,cwd):
     return json.loads(subprocess.run(cmd,input=data,text=True,capture_output=True,check=True,cwd=cwd).stdout)
-js=run(["node","--input-type=module","-e","import{readFileSync}from'node:fs';import{parseDocument,convert,toMessages}from'./dist/index.js';console.log(JSON.stringify(JSON.parse(readFileSync(0)).map(s=>[parseDocument(s),...['plaintext','whatsapp','google-chat'].flatMap(target=>['compact','readable'].map(policy=>convert(s,target,{policy}).text)),...['telegram','slack','discord','google-chat'].map(t=>toMessages(s,t))])));"],root)
-py=run([python,"-c","import json,sys;from dataclasses import asdict;from mdto_messages import parse_document,convert,to_messages;print(json.dumps([[parse_document(s).to_dict(),*(convert(s,t,policy=p).text for t in ('plaintext','whatsapp','google-chat') for p in ('compact','readable')),*(asdict(to_messages(s,t)) for t in ('telegram','slack','discord','google-chat'))] for s in json.load(sys.stdin)]))"],root)
-go=run(["go","run","./testdata/probe.go"],root)
+js=run(["node","--input-type=module","-e","import{readFileSync}from'node:fs';import{parseDocument}from'./dist/render.js';import{convert,toMessages}from'./dist/index.js';console.log(JSON.stringify(JSON.parse(readFileSync(0)).map(s=>[parseDocument(s),...['plaintext','whatsapp','google-chat'].flatMap(target=>['compact','readable'].map(policy=>convert(s,target,{policy}).text)),...['telegram','slack','discord','google-chat'].map(t=>toMessages(s,t))])));"],root)
+py=run([python,"-c","import json,sys;from dataclasses import asdict;from mdto_messages.core import _parse_document;from mdto_messages import convert,to_messages;print(json.dumps([[_parse_document(s).to_dict(),*(convert(s,t,policy=p).text for t in ('plaintext','whatsapp','google-chat') for p in ('compact','readable')),*(asdict(to_messages(s,t)) for t in ('telegram','slack','discord','google-chat'))] for s in json.load(sys.stdin)]))"],root)
+with tempfile.TemporaryDirectory() as directory:
+    source = Path(directory) / "input.json"
+    result = Path(directory) / "result.json"
+    source.write_text(data, encoding="utf-8")
+    subprocess.run(["go", "test", "-count=1", "-run", "^TestDifferentialProbe$", ".", "-args",
+                    "-mdto-input", str(source), "-mdto-output", str(result)], cwd=root, check=True)
+    go = json.loads(result.read_text(encoding="utf-8"))
 if "--schema" in sys.argv:
     from jsonschema import Draft202012Validator
     schema = json.loads((root/"spec/ir/v1.schema.json").read_text(encoding="utf-8"))

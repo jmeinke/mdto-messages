@@ -159,13 +159,5 @@ document = {
     "version": 1,
     "components": components,
 }
-file = root / "docs/security/runtime-sbom.json"
-if "--check" in sys.argv:
-    assert document == json.loads(file.read_text(encoding="utf-8")), (
-        "SBOM differs from installed metadata"
-    )
-else:
-    file.write_text(json.dumps(document, indent=2) + "\n")
-print(
-    f"{len(components)} runtime components match dependency locks and reviewed licenses."
-)
+json.dump(document, sys.stdout, indent=2)
+print()

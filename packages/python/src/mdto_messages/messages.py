@@ -5,15 +5,15 @@ import re
 from itertools import pairwise
 from typing import Literal, get_args, overload
 
+from ._document import _Node
 from .core import (
     ConversionError,
     _diagnostics,
     _normalize_link,
+    _parse_document,
     _unknown_target,
     convert,
-    parse_document,
 )
-from .document import Node
 from .types import (
     Batch,
     DiscordBody,
@@ -33,7 +33,7 @@ def _units(value: str) -> int:
     return len(value.encode("utf-16-le")) // 2
 
 
-def _flatten(root: Node):
+def _flatten(root: _Node):
     parts, spans, kinds = [], [], set()
     length = 0
 
@@ -246,7 +246,7 @@ def _slack_list(node, indent=0):
                 return None
             else:
                 content.append(child)
-        section = _slack_section(Node("li", content))
+        section = _slack_section(_Node("li", content))
         if not section["elements"]:
             return None
         if group is None:
@@ -277,15 +277,15 @@ def _slack_list(node, indent=0):
 _SLACK_LIMIT = 3000
 
 
-def _list_slice(node: Node, start: int, end: int) -> Node:
-    return Node(
+def _list_slice(node: _Node, start: int, end: int) -> _Node:
+    return _Node(
         node.kind,
         node.children[start:end],
         start=(node.start + start if node.kind == "ol" else None),
     )
 
 
-def _slack_parts(node: Node, run, warnings: list[str], room: int):
+def _slack_parts(node: _Node, run, warnings: list[str], room: int):
     text, spans, kinds = run
     size = _units(text)
     if not size:
@@ -314,7 +314,7 @@ def _slack_parts(node: Node, run, warnings: list[str], room: int):
         )
 
 
-def _slack_messages(root: Node, warnings: list[str]):
+def _slack_messages(root: _Node, warnings: list[str]):
     bodies, pending, summaries = [], [], []
     size = 0
 
@@ -510,7 +510,7 @@ def to_messages(
                     "LIMIT", f"{target} request body exceeds the {limit}-byte budget."
                 )
         return Batch([body], _diagnostics(warnings))
-    doc = parse_document(markdown, policy=policy, max_input_length=max_input_length)
+    doc = _parse_document(markdown, policy=policy, max_input_length=max_input_length)
     text, spans, kinds = _flatten(doc.root)
     warnings = list(doc.warnings)
     if "table" in kinds:

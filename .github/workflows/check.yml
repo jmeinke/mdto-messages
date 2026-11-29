@@ -72,7 +72,8 @@ jobs:
           uvx pip-audit@2.10.1 --no-deps --disable-pip -r /tmp/mdto-requirements.txt
       - run: |
           uv run --project packages/python --frozen --with jsonschema==4.25.1 python scripts/differential.py --schema
-          packages/python/.venv/bin/python scripts/inventory.py --check
+          packages/python/.venv/bin/python scripts/inventory.py > "$RUNNER_TEMP/runtime-sbom.json"
+          npm sbom --package-lock-only --sbom-format=cyclonedx > "$RUNNER_TEMP/sbom.json"
       - name: Verify Slack SDK requests with an offline transport
         run: npm ci --ignore-scripts --prefix examples/slack && npm test --prefix examples/slack
       - name: Verify Telegram SDK examples without sending messages

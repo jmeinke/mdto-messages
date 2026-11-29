@@ -78,16 +78,15 @@ class Conformance(unittest.TestCase):
                         (f["text"], f["html"], f["warnings"]),
                     )
 
-    def test_chunk_boundaries(self):
-        from mdto_messages.buffer import DraftBuffer
+    def test_public_api_exposes_only_conversion_and_message_operations(self):
+        from importlib.util import find_spec
 
-        md = "👩🏽‍💻 **hello**"
-        raw = md.encode()
-        for i in range(len(raw) + 1):
-            b = DraftBuffer()
-            b.append(raw[:i])
-            b.append(raw[i:])
-            self.assertEqual(b.finish(), convert(md))
+        import mdto_messages
+
+        self.assertIsNone(find_spec("mdto_messages.buffer"))
+        self.assertIsNone(find_spec("mdto_messages.document"))
+        for name in ("parse_document", "Document", "Node"):
+            self.assertFalse(hasattr(mdto_messages, name))
 
     def test_telegram_split(self):
         from mdto_messages import to_messages
@@ -110,7 +109,8 @@ class Conformance(unittest.TestCase):
     def test_mixed_unicode_properties(self):
         import random
 
-        from mdto_messages import parse_document, to_messages
+        from mdto_messages import to_messages
+        from mdto_messages.core import _parse_document
 
         rng = random.Random(117)
         atoms = [
@@ -125,7 +125,7 @@ class Conformance(unittest.TestCase):
         ]
         for _ in range(80):
             draft = " ".join(rng.choices(atoms, k=8))
-            document = parse_document(draft)
+            document = _parse_document(draft)
 
             def text(node):
                 return node.text or "".join(text(child) for child in node.children)
@@ -144,15 +144,12 @@ class Conformance(unittest.TestCase):
             self.assertEqual("".join(e["text"] for e in elements), expected)
 
     def test_document_normalization(self):
-        from mdto_messages import parse_document
-        from mdto_messages.buffer import DraftBuffer
+        from mdto_messages.core import _parse_document
 
         self.assertEqual(
-            parse_document("a&#13;b").root.children[0].children[0].text, "a\nb"
+            _parse_document("a&#13;b").root.children[0].children[0].text, "a\nb"
         )
-        buf = DraftBuffer()
-        buf.append("\ufeff# Title".encode())
-        self.assertEqual(buf.finish("html").html, "<h1>Title</h1>")
+        self.assertEqual(convert("\ufeff# Title", "html").html, "<h1>Title</h1>")
         self.assertEqual(
             [
                 d["code"]
@@ -373,11 +370,12 @@ class Conformance(unittest.TestCase):
     def test_document_and_message_rendering_need_no_html_serialization(self):
         from unittest.mock import patch
 
-        from mdto_messages import parse_document, to_messages
+        from mdto_messages import to_messages
+        from mdto_messages.core import _parse_document
 
         markdown = "Read [**news**](https://example.org?a=1&amp;b=2)."
         with patch("mdto_messages.core.serialize_html", side_effect=AssertionError):
-            link = parse_document(markdown).root.children[0].children[1]
+            link = _parse_document(markdown).root.children[0].children[1]
             self.assertEqual(
                 (link.kind, link.url), ("a", "https://example.org?a=1&b=2")
             )

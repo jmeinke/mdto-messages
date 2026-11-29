@@ -8,6 +8,11 @@ This project follows Semantic Versioning. During 0.x, a minor version may change
 
 - Slack message bodies gain required `text` and `mrkdwn: false` fields. Each part gets its own notification and screen-reader fallback. Use keyed Go struct literals and update mocks that construct Slack bodies. To supply your own summary, set `text` **after** spreading the generated body.
 
+### Removed
+
+- The streaming draft buffer has been removed in all three languages. Bound incoming chunks in the caller, decode UTF-8 across chunk boundaries if needed, then pass the complete string to the draft or message converter.
+- The normalized document parser and its tree types are now internal. Use `convert` for rendered drafts or `toMessages` (Python `to_messages`, Go `ToMessages`) for delivery payloads. Applications that need a syntax tree should use a Markdown parser directly.
+
 ## [0.1.0](https://github.com/jmeinke/mdto-messages/releases/tag/v0.1.0) - 2026-11-29
 
 ### Added

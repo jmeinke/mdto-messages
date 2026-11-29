@@ -6,7 +6,7 @@ Include the Markdown input, destination, expected result and actual output when 
 
 From the repository root, use `npm ci --ignore-scripts && npm test`, `go test -race ./...` and `go vet ./...`. From `packages/python`, run `uv sync --frozen` followed by `uv run --frozen python -m unittest discover -s tests`. After building TypeScript and installing the Python project, run `packages/python/.venv/bin/python scripts/differential.py` from the root.
 
-When a dependency changes, regenerate the runtime inventory with `packages/python/.venv/bin/python scripts/inventory.py` after syncing both lockfiles and the Go module. Review the component and license changes, then commit the updated inventory with the dependency update. For the npm inventory run `npm sbom --package-lock-only --sbom-format=cyclonedx > docs/security/sbom.json`.
+When a dependency changes, review its license and lockfile hashes. CI generates both CycloneDX inventories from the installed dependencies and lockfiles. See the [release instructions](docs/release.md) for the same commands.
 
 ## Commit messages
 

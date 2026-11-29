@@ -10,15 +10,15 @@ from markdown_it import MarkdownIt
 from markdown_it.tree import SyntaxTreeNode
 from mdit_py_plugins.footnote import footnote_plugin
 
-from .diagnostics import DIAGNOSTICS
-from .document import (
-    Document,
-    Node,
+from ._document import (
+    _Document,
+    _Node,
     html_units,
     normalize_nodes,
     serialize_html,
     text_nodes,
 )
+from .diagnostics import DIAGNOSTICS
 from .types import Diagnostic, DiagnosticCode, Policy, Target
 
 
@@ -68,7 +68,7 @@ class Result:
 @dataclass(frozen=True)
 class Fragment:
     text: str
-    nodes: list[Node]
+    nodes: list[_Node]
 
     @property
     def html_units(self) -> int:
@@ -158,7 +158,7 @@ def _numeric_emphasis(nodes: list[SyntaxTreeNode], index: int) -> bool:
     )
 
 
-def _has_link(nodes: list[Node]) -> bool:
+def _has_link(nodes: list[_Node]) -> bool:
     return any(n.kind == "a" or _has_link(n.children) for n in nodes)
 
 
@@ -292,21 +292,21 @@ class _Renderer:
             parts = []
             for i, line in enumerate(text.split("\n")):
                 if i:
-                    parts.append(Node("br"))
+                    parts.append(_Node("br"))
                 parts.extend(text_nodes(line))
-            return Fragment(text, [Node("p", parts)])
+            return Fragment(text, [_Node("p", parts)])
 
-        def row_node(row: list[Fragment], tag: str) -> Node:
-            return Node("tr", [Node(tag, cell.nodes) for cell in row])
+        def row_node(row: list[Fragment], tag: str) -> _Node:
+            return _Node("tr", [_Node(tag, cell.nodes) for cell in row])
 
         return Fragment(
             text,
             [
-                Node(
+                _Node(
                     "table",
                     [
-                        Node("thead", [row_node(header, "th")]),
-                        Node("tbody", [row_node(row, "td") for row in rows[1:]]),
+                        _Node("thead", [row_node(header, "th")]),
+                        _Node("tbody", [row_node(row, "td") for row in rows[1:]]),
                     ],
                 )
             ],
@@ -328,7 +328,7 @@ class _Renderer:
             return _literal("")
         if kind == "footnote":
             label = f"[{n.meta['id'] + 1}] "
-            return Fragment(label + text, [Node("div", text_nodes(label) + content)])
+            return Fragment(label + text, [_Node("div", text_nodes(label) + content)])
         if kind == "footnote_block":
             return Fragment(text, content)
         if kind in ("root", "inline", "th", "td"):
@@ -345,10 +345,10 @@ class _Renderer:
             )
         if kind in ("softbreak", "hardbreak"):
             return Fragment(
-                "\n", [Node("br")] if kind == "hardbreak" else text_nodes("\n")
+                "\n", [_Node("br")] if kind == "hardbreak" else text_nodes("\n")
             )
         if kind == "hr":
-            return Fragment("—", [Node("hr")])
+            return Fragment("—", [_Node("hr")])
         if kind in ("code_inline", "code_block", "fence"):
             return self.render_code(n)
         if kind in ("image", "link"):
@@ -362,7 +362,7 @@ class _Renderer:
         return self.render_styled(n, text, content)
 
     def render_styled(
-        self, n: SyntaxTreeNode, text: str, content: list[Node]
+        self, n: SyntaxTreeNode, text: str, content: list[_Node]
     ) -> Fragment:
         kind = n.type
         tag = {
@@ -401,14 +401,14 @@ class _Renderer:
                 )
                 if inline_kinds != ["strong"]:
                     text = punctuation + text + punctuation
-            return Fragment(text, [Node(tag, content)])
+            return Fragment(text, [_Node(tag, content)])
         self.warn("UNSUPPORTED_LITERAL")
         return Fragment(text or n.content, content or text_nodes(n.content))
 
     def render_code(self, n: SyntaxTreeNode) -> Fragment:
         kind = n.type
         code = n.content if kind == "code_inline" else n.content.removesuffix("\n")
-        body = Node("code", text_nodes(code))
+        body = _Node("code", text_nodes(code))
         rendered = code
         if not self.rich:
             if self.marker and self.target != "threema" and "`" not in code:
@@ -419,11 +419,11 @@ class _Renderer:
             else:
                 self.warn("FORMAT_AS_TEXT")
         return Fragment(
-            rendered, [body] if kind == "code_inline" else [Node("pre", [body])]
+            rendered, [body] if kind == "code_inline" else [_Node("pre", [body])]
         )
 
     def render_link(
-        self, n: SyntaxTreeNode, text: str, content: list[Node]
+        self, n: SyntaxTreeNode, text: str, content: list[_Node]
     ) -> Fragment:
         kind = n.type
         if _has_link(content):
@@ -440,12 +440,12 @@ class _Renderer:
             text, content = display, text_nodes(display)
         return Fragment(
             text if text == display else f"{text} ({display})",
-            [Node("a", content, url=normalized)],
+            [_Node("a", content, url=normalized)],
         )
 
     @staticmethod
     def render_list(
-        n: SyntaxTreeNode, children: list[Fragment], content: list[Node]
+        n: SyntaxTreeNode, children: list[Fragment], content: list[_Node]
     ) -> Fragment:
         kind = n.type
         ordered = kind == "ordered_list"
@@ -456,12 +456,12 @@ class _Renderer:
         ]
         tag = "ol" if ordered else "ul"
         return Fragment(
-            "\n".join(lines), [Node(tag, content, start=start if ordered else None)]
+            "\n".join(lines), [_Node(tag, content, start=start if ordered else None)]
         )
 
     @staticmethod
     def render_item(
-        n: SyntaxTreeNode, children: list[Fragment], content: list[Node]
+        n: SyntaxTreeNode, children: list[Fragment], content: list[_Node]
     ) -> Fragment:
         text = "".join(
             (("\n\n" if child.type == "paragraph" else "\n") if i else "") + part.text
@@ -484,7 +484,7 @@ class _Renderer:
                 ):
                     first[0].text = mark + first[0].text[task.end() :]
                     text = mark + text[task.end() :]
-        return Fragment(text, [Node("li", content)])
+        return Fragment(text, [_Node("li", content)])
 
     def render_children(self, n: SyntaxTreeNode, depth: int):
         kind = n.type
@@ -516,7 +516,7 @@ class _Renderer:
                     and nodes_in_block[i + 1].type == "html_block"
                 )
             ):
-                child_nodes = [Node("p", child_nodes)]
+                child_nodes = [_Node("p", child_nodes)]
             content.extend(child_nodes)
         return children, text, content
 
@@ -559,11 +559,11 @@ def convert(
     )
 
 
-def parse_document(
+def _parse_document(
     markdown: str, *, policy: Policy = "readable", max_input_length: int = 32768
-) -> Document:
+) -> _Document:
     """Project a Markdown syntax tree directly onto the versioned semantic document."""
     value, warnings = _render(
         markdown, "html", policy=policy, max_input_length=max_input_length
     )
-    return Document(Node("document", normalize_nodes(value.nodes)), tuple(warnings))
+    return _Document(_Node("document", normalize_nodes(value.nodes)), tuple(warnings))

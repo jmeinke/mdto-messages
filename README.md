@@ -13,7 +13,7 @@ Render an LLM’s Markdown response for the chat app or email editor where someo
 
 ## Try it in your browser
 
-[Chat drafts](https://mdtochat.com) · [Email](https://mdtoemail.com) · [Plain text](https://mdtoplaintext.com)
+The [Google Chat converter](https://mdtochat.com/google-chat), [email converter](https://mdtoemail.com) and [plain-text converter](https://mdtoplaintext.com) use the TypeScript library in the browser for paragraphs with emphasis, plain headings and simple bullet lists. The sites handle the clipboard and render more complex layouts themselves.
 
 ## Get started
 

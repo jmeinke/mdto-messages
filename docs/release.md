@@ -22,4 +22,6 @@ The first npm upload used staged publishing. For subsequent releases, configure 
 
 Create a GitHub Release from the published tag and the corresponding dated changelog section. Verify the three public installation examples before announcing the release.
 
-The npm job checks the published attestation against the artifact digest, repository, workflow, tag and commit. A failed post-publication check requires investigation; the registry may already serve that version.
+Refresh the version-specific Slack notes in the guides and sync the website snapshot after publication.
+
+The npm job compares the registry-provided provenance payload with the expected build. It checks the published attestation against the artifact digest, repository, workflow, tag and commit. For independent cryptographic verification, install the public package in a fresh npm project and run `npm audit signatures`. A failed post-publication check requires investigation; the registry may already serve that version.

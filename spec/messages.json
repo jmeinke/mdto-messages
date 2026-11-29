@@ -706,7 +706,7 @@
   },
   {
     "name": "Slack escapes control characters only in notification fallback",
-    "input": "`<!here> <@U123> & <literal>`",
+    "input": "`<!here> <@U123> & <literal> \"Hi\" and 'bye'`",
     "target": "slack",
     "messages": [
       {
@@ -719,7 +719,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "<!here> <@U123> & <literal>",
+                    "text": "<!here> <@U123> & <literal> \"Hi\" and 'bye'",
                     "style": {
                       "code": true
                     }
@@ -729,7 +729,7 @@
             ]
           }
         ],
-        "text": "&lt;!here&gt; &lt;@U123&gt; &amp; &lt;literal&gt;",
+        "text": "&lt;!here&gt; &lt;@U123&gt; &amp; &lt;literal&gt; \"Hi\" and 'bye'",
         "mrkdwn": false
       }
     ],

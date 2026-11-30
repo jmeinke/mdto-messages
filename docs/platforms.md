@@ -41,7 +41,7 @@ The fixtures verify generated draft strings and API bodies. Sentence punctuation
 
 **WhatsApp for Android, 2026-11-30** (sent self-chat message, app version unrecorded). The visible link underline ended before the sentence period and closing parenthesis. In `*guide:* https://example.org/start`, the label and colon appeared bold and the URL was a separate link. Both `*Beispiel ✅*` and `*Beispiel* ✅` displayed the bold word and a visible check mark.
 
-**Google Chat:** the same sent-message comparison is pending. Check the copied link addresses as well as the rendered label and emoji. Record the platform and app or browser version when available.
+**Google Chat in Gmail for Android, 2026-11-30** (sent message, app version unrecorded). The visible underline ended before the sentence period and closing parenthesis. The label `guide:` appeared bold beside a separately underlined URL. Both emoji placements showed a bold word and a visible ✅. This observation covers the rendered message; copied link addresses and the web composer were not checked in this test.
 
 Email drafts return semantic HTML and a readable text alternative with labeled rows. Plaintext uses those labels and paragraph breaks without chat markers. Applications select clipboard formats and handle conversion-limit errors. For Slack and Teams, test rich paste in the target editor separately from API delivery. The offline fixtures verify generated content; clipboard fidelity in individual client versions requires a paste test.
 

@@ -114,4 +114,6 @@ Node 20.19 and Python 3.10 are compatibility floors for existing applications. C
 
 Median conversion time for the 4,640-byte workload was 0.375 ms in TypeScript, 0.266 ms in Go and 3.696 ms in Python on an Apple M5 Max. The full 0.3.0 browser ESM bundle measures 104.7 KiB minified and 37.9 KiB gzipped. Node.js and bundled browser ESM are tested; Bun, Deno and edge workers are outside the CI matrix. [Workload and measurements](docs/benchmarks/README.md)
 
+Before 1.0, we plan to verify representative drafts in the receiving apps and document which output details consumers can rely on across releases. We will group planned changes to rendered output into minor releases and reserve patches for corrections to existing behavior.
+
 During 0.x, a minor release may change a public API. Patch releases preserve public signatures. Breaking changes and migrations belong in the [changelog](CHANGELOG.md). Project code is licensed under [MIT](LICENSE).

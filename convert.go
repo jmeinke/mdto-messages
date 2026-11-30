@@ -153,15 +153,33 @@ func (r *renderer) mobileChat() bool {
 	return r.target == WhatsApp || r.target == GoogleChat
 }
 
+func isHostnameLabel(label fragment, display string) bool {
+	if len(label.nodes) != 1 || label.nodes[0].Kind != "text" {
+		return false
+	}
+	_, host, _ := strings.Cut(display, "://")
+	if end := strings.IndexAny(host, ":/?#"); end >= 0 {
+		host = host[:end]
+	}
+	// Fold ASCII letters only. International hostname labels may still contain
+	// ASCII capitals, but a Unicode lookalike must not disappear.
+	fold := func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}
+	return strings.Map(fold, label.text) == strings.Map(fold, host)
+}
+
 func (r *renderer) link(label fragment, authored string) (fragment, error) {
 	href := normalizeDestination(authored)
 	if !allowedDestination(href) {
 		return label, r.warn("LINK_OMITTED")
 	}
 	if containsLink(label.nodes) {
-		endsInWebLink := label.endsInWebLink
-		label = literal(label.text)
-		label.endsInWebLink = endsInWebLink
+		plain := literal(label.text)
+		label.nodes, label.htmlUnits = plain.nodes, plain.htmlUnits
 	}
 	display := displayDestination(authored, href)
 	if label.text == "" || label.text == authored && display != authored {
@@ -169,14 +187,25 @@ func (r *renderer) link(label fragment, authored string) (fragment, error) {
 	}
 	scheme, _, _ := strings.Cut(href, ":")
 	web := r.mobileChat() && (strings.EqualFold(scheme, "http") || strings.EqualFold(scheme, "https"))
-	if label.text != display {
+	if web && isHostnameLabel(label, display) {
+		label.text = display
+	} else if label.text != display {
 		if web {
-			label.text += linkBoundary(label.endsInWebLink, ":") + ": " + display
+			if label.webLinkSuffix != "" {
+				label.text += " "
+			}
+			label.text += ": " + display
 		} else {
 			label.text += " (" + display + ")"
 		}
 	}
-	label.endsInWebLink = web
+	label.webLinkSuffix = ""
+	if web {
+		label.webLinkSuffix = display
+		if label.text == display {
+			label.leadingWebURL = display
+		}
+	}
 	return element(&documentNode{Kind: "a", URL: href}, label), nil
 }
 func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
@@ -224,7 +253,10 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 			if i > 0 {
 				label := "Column " + strconv.Itoa(j+1)
 				if j < len(labels) && labels[j] != "" {
-					label = labels[j] + linkBoundary(head[j].endsInWebLink, ":")
+					label = labels[j]
+					if head[j].webLinkSuffix != "" {
+						label += " "
+					}
 				}
 				value := c.text
 				if r.mobileChat() && value == "" {
@@ -458,8 +490,16 @@ func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 func (r *renderer) styled(tag, delimiter string, p fragment, loss bool) (fragment, error) {
 	p = wrap(tag, p)
 	if r.marker != "" && delimiter != "" {
-		p.text = delimiter + p.text + linkBoundary(p.endsInWebLink, delimiter) + delimiter
-		p.endsInWebLink = false
+		prefix := strings.TrimSuffix(p.text, p.webLinkSuffix)
+		if p.webLinkSuffix == "" {
+			p.text = delimiter + p.text + delimiter
+		} else if styled := strings.TrimRightFunc(prefix, isLinkSpace); styled != "" {
+			gap := prefix[len(styled):]
+			if gap == "" {
+				gap = " "
+			}
+			p.text = delimiter + styled + delimiter + gap + p.webLinkSuffix
+		}
 	}
 	if loss {
 		return p, r.warn("FORMAT_AS_TEXT")

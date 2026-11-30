@@ -27,7 +27,17 @@ Pass the complete Markdown document to `convert`. WhatsApp and Google Chat use b
 - Stop: Cafe · Time: 12:30
 ```
 
-Each source row becomes one bullet, including for numeric data. Long rows can wrap on the device. A missing header uses its column number, an empty value displays as `—`, and a header-only table retains its headings. Named web links use `Label: URL` after destination validation. Email links keep the `Label (mailto:address)` form. The converter inserts a space when more text or a formatting marker immediately follows the rendered web address. For example, `[Details](https://example.org/start).` becomes `Details: https://example.org/start .` Existing whitespace and line endings already delimit the URL. A link at the end of the draft needs no trailing space. WhatsApp Cloud and Google Chat API messages use this same visible text within their existing message envelopes and size limits.
+Each source row becomes one bullet, including for numeric data. Long rows can wrap on the device. A missing header uses its column number, an empty value displays as `—`, and a header-only table retains its headings. Named web links use `Label: URL` after destination validation. Email links keep the `Label (mailto:address)` form. In 0.3.1, a plain label matching the displayed hostname is omitted. The complete URL keeps its port, path, query and fragment. When emphasis ends with a named link, the closing marker follows the label and colon. A bare destination can appear without emphasis so the marker stays clear of the URL.
+
+| Markdown | Generated WhatsApp and Google Chat text |
+|---|---|
+| `See [docs](https://x.org).` | `See docs: https://x.org.` |
+| `**[guide](https://y.org)**` | `*guide:* https://y.org` |
+| `(see [faq](https://z.org))` | `(see faq: https://z.org)` |
+| `[x.org](https://x.org/path?q=1)` | `https://x.org/path?q=1` |
+| `[guide](https://y.org).com` | `guide: https://y.org .com` |
+
+The fixtures verify generated draft strings and API bodies. Sentence punctuation stays next to the URL at the end of a sentence or before whitespace. Text that could extend a destination receives a separating space. **Client verification pending:** to check link detection in a receiving app, copy the link address from the rendered message and compare it with the Markdown destination. Also check whether the label appears bold. Record the app, platform and version with the observation.
 
 Email drafts return semantic HTML and a readable text alternative with labeled rows. Plaintext uses those labels and paragraph breaks without chat markers. Applications select clipboard formats and handle conversion-limit errors. For Slack and Teams, test rich paste in the target editor separately from API delivery. The offline fixtures verify generated content; clipboard fidelity in individual client versions requires a paste test.
 

@@ -14,7 +14,8 @@ type fragment struct {
 	text          string
 	nodes         []*documentNode
 	htmlUnits     int
-	endsInWebLink bool
+	leadingWebURL string
+	webLinkSuffix string // terminal destination and any adjoining sentence punctuation
 }
 
 var textEscape = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
@@ -31,34 +32,79 @@ func literal(s string) fragment {
 	}
 }
 
-func linkBoundary(endsInWebLink bool, next string) string {
-	if endsInWebLink && next != "" {
-		ch, _ := utf8.DecodeRuneInString(next)
-		if !unicode.IsSpace(ch) && ch != '\uFEFF' {
-			return " "
+const sentencePunctuation = ".,!?;:)]}"
+
+func isLinkSpace(r rune) bool { return unicode.IsSpace(r) || r == '\uFEFF' }
+
+// A punctuation run belongs to prose only when it ends at whitespace or the
+// document boundary. The lookahead can continue beyond this AST fragment.
+func needsLinkSpace(text string, following bool) bool {
+	for _, r := range text {
+		if !strings.ContainsRune(sentencePunctuation, r) {
+			return !isLinkSpace(r)
 		}
 	}
-	return ""
+	return following
 }
 
 func join(parts []fragment, sep string) fragment {
+	hasWebLink := false
+	for _, p := range parts {
+		if p.webLinkSuffix != "" {
+			hasWebLink = true
+			break
+		}
+	}
+	var boundaries []bool
+	if hasWebLink {
+		boundaries = make([]bool, len(parts)+1)
+		for i := len(parts) - 1; i >= 0; i-- {
+			next := boundaries[i+1]
+			if i+1 < len(parts) && sep != "" {
+				next = needsLinkSpace(sep, next)
+			}
+			boundaries[i] = needsLinkSpace(parts[i].text, next)
+		}
+	}
 	var text strings.Builder
 	var result fragment
+	urlStart := -1
 	for i, part := range parts {
 		if i > 0 && sep != "" {
-			text.WriteString(linkBoundary(result.endsInWebLink, sep))
-			result.endsInWebLink = false
+			if urlStart >= 0 && needsLinkSpace(sep, boundaries[i]) {
+				text.WriteByte(' ')
+			}
+			urlStart = -1
 			text.WriteString(sep)
 		}
 		if part.text != "" {
-			text.WriteString(linkBoundary(result.endsInWebLink, part.text))
+			bare := part.leadingWebURL != "" && strings.HasPrefix(part.text, part.leadingWebURL)
+			if text.Len() == 0 && bare {
+				result.leadingWebURL = part.leadingWebURL
+			}
+			insert := urlStart >= 0 && boundaries[i]
+			if bare && text.Len() != 0 {
+				prev, _ := utf8.DecodeLastRuneInString(text.String())
+				insert = insert || (!isLinkSpace(prev) && !strings.ContainsRune("[({", prev))
+			}
+			if insert {
+				text.WriteByte(' ')
+				urlStart = -1
+			}
 			text.WriteString(part.text)
-			result.endsInWebLink = part.endsInWebLink
+			if part.webLinkSuffix != "" {
+				urlStart = text.Len() - len(part.webLinkSuffix)
+			} else if urlStart >= 0 && strings.Trim(part.text, sentencePunctuation) != "" {
+				urlStart = -1
+			}
 		}
 		result.nodes = append(result.nodes, part.nodes...)
 		result.htmlUnits += part.htmlUnits
 	}
 	result.text = text.String()
+	if urlStart >= 0 {
+		result.webLinkSuffix = result.text[urlStart:]
+	}
 	return result
 }
 

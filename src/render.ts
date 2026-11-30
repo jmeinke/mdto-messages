@@ -12,7 +12,7 @@ import {
 } from "./api.js";
 import {
   contains,
-  linkBoundary,
+  markText,
   html,
   join,
   literal,
@@ -153,8 +153,7 @@ class Renderer {
             del: this.doubled ? "~~" : "~",
             strong: this.bold,
           }[t.type];
-          value.text = delimiter + value.text + linkBoundary(value.endsInWebLink, delimiter) + delimiter;
-          value.endsInWebLink = false;
+          markText(value, delimiter);
         }
         return value;
       }
@@ -165,8 +164,7 @@ class Renderer {
           this.markers &&
           !(t.tokens.length === 1 && t.tokens[0].type === "strong")
         ) {
-          value.text = this.bold + value.text + linkBoundary(value.endsInWebLink, this.bold) + this.bold;
-          value.endsInWebLink = false;
+          markText(value, this.bold);
         }
         return value;
       }
@@ -194,7 +192,13 @@ class Renderer {
         let label = angleLink ? literal(t.text) : children(t.tokens);
         const authored = angleLink ? t.href : decodeReferences(t.href);
         const href = normalizeLink(authored);
-        if (contains(label.nodes, "a")) label = { ...literal(label.text), endsInWebLink: label.endsInWebLink };
+        if (contains(label.nodes, "a")) {
+          label = {
+            ...literal(label.text),
+            startsWithWebURL: label.startsWithWebURL,
+            webTailLength: label.webTailLength,
+          };
+        }
         if (t.type === "image") this.warn("IMAGE_AS_LINK");
         if (!href) {
           this.warn("LINK_OMITTED");
@@ -203,12 +207,25 @@ class Renderer {
         const display = displayLink(authored, href);
         if (!label.text || label.text === authored) label = literal(display);
         const result = wrap("a", label, { url: href });
-        if (label.text !== display) {
-          result.text = this.mobileChat && /^https?:/i.test(href)
-            ? label.text + linkBoundary(label.endsInWebLink, ":") + ": " + display
-            : label.text + " (" + display + ")";
+        const web = this.mobileChat && /^https?:/i.test(href);
+        if (web) {
+          const host = /^https?:\/\/([^/:?#]+)/i.exec(display)![1];
+          const asciiFold = (s: string) => s.replace(/[A-Z]/g, c => c.toLowerCase());
+          const hostLabel =
+            label.nodes.length === 1 &&
+            label.nodes[0].kind === "text" &&
+            asciiFold(label.text) === asciiFold(host);
+          if (hostLabel || label.text === display) {
+            result.text = display;
+            result.startsWithWebURL = true;
+          } else {
+            result.text = label.text + (label.webTailLength ? " : " : ": ") + display;
+          }
+          result.webTailLength = display.length;
+        } else {
+          result.webTailLength = 0;
+          if (label.text !== display) result.text = label.text + " (" + display + ")";
         }
-        result.endsInWebLink = this.mobileChat && /^https?:/i.test(href);
         return result;
       }
       case "list": {
@@ -276,7 +293,8 @@ class Renderer {
     const cards = rows.map((row) => {
       const fields = row.map((cell, i) => {
         const label = header[i]?.text || "Column " + (i + 1);
-        return label + linkBoundary(header[i]?.endsInWebLink, ":") + ": " + (this.mobileChat && !cell.text ? "—" : cell.text);
+        const separator = header[i]?.webTailLength ? " : " : ": ";
+        return label + separator + (this.mobileChat && !cell.text ? "—" : cell.text);
       });
       return this.mobileChat ? "- " + fields.join(" · ") : fields.join("\n");
     });

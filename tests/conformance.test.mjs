@@ -26,9 +26,11 @@ for (const fixture of fixtures) {
   }
 }
 test("unknown targets, invalid Unicode and oversized input have typed errors", () => {
+  const atLimit = "😀".repeat(16384);
+  assert.equal(convert(atLimit, "plaintext").text, atLimit);
   for (const [input, dest, code] of [
     ["x", "missing", "UNKNOWN_TARGET"],
-    ["x".repeat(32769), outputs[0], "LIMIT"],
+    [atLimit + "x", outputs[0], "LIMIT"],
     ["\ud800", outputs[0], "INVALID_INPUT"],
   ]) {
     assert.throws(() => convert(input, dest), { code });

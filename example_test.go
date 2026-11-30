@@ -44,3 +44,23 @@ func ExampleConvertWith() {
 	fmt.Println(errors.Is(err, mdto.ErrLimit))
 	// Output: true
 }
+
+func ExampleToMessages_typeSwitch() {
+	for _, target := range []mdto.Target{mdto.Telegram, mdto.Slack} {
+		batch, err := mdto.ToMessages("Ship **today**", target)
+		if err != nil {
+			panic(err)
+		}
+		for _, message := range batch.Messages {
+			switch body := message.(type) {
+			case mdto.TelegramBody:
+				fmt.Println("Telegram entity:", body.Entities[0].Type)
+			case mdto.SlackBody:
+				fmt.Println("Slack block:", body.Blocks[0].Type)
+			}
+		}
+	}
+	// Output:
+	// Telegram entity: bold
+	// Slack block: rich_text
+}

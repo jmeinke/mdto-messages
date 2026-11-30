@@ -34,6 +34,11 @@ class Conformance(unittest.TestCase):
         self.assertEqual(convert("- [x] **ready**").text, "- ☑ ready")
 
     def test_limits(self):
+        at_limit = "😀" * 16384
+        self.assertEqual(convert(at_limit).text, at_limit)
+        with self.assertRaises(ConversionError) as error:
+            convert(at_limit + "x")
+        self.assertEqual(error.exception.code, "LIMIT")
         for value, code in [("😀" * 16385, "LIMIT"), ("\ud800", "INVALID_INPUT")]:
             with self.assertRaisesRegex(ConversionError, code):
                 convert(value)

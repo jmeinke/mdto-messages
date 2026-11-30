@@ -1,7 +1,28 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><title>Convert a Markdown draft</title>
-<label>Draft <textarea id="source">The **draft** is ready.</textarea></label>
-<button id="convert">Convert</button>
-<h2>Plain text</h2><pre id="plain"></pre><h2>HTML source</h2><pre id="html"></pre>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Markdown draft and message playground</title>
+<style>
+  body { max-width: 54rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+  textarea, pre { box-sizing: border-box; width: 100%; padding: .75rem; font: 1rem/1.4 monospace; }
+  textarea { display: block; min-height: 8rem; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f3f4f5; }
+  select, button { margin: 1rem 0; font: inherit; }
+</style>
+<h1>Markdown playground</h1>
+<label>Markdown <textarea id="source">The **draft** is ready.</textarea></label>
+<label>Output
+  <select id="target">
+    <option value="email">Email draft</option>
+    <option value="telegram">Telegram Bot API</option>
+    <option value="slack">Slack Block Kit</option>
+  </select>
+</label>
+<button id="convert" type="button">Convert</button>
+<p id="error" role="alert"></p>
+<section id="draft"><h2>Plain text</h2><pre id="plain"></pre><h2>HTML source</h2><pre id="html"></pre></section>
+<section id="batch" hidden><h2>Message bodies</h2><pre id="messages"></pre></section>
+<section id="details"><h2>Diagnostics</h2><pre id="diagnostics"></pre></section>
 <script src="./dist/browser.js"></script>
 </html>

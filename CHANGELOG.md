@@ -6,6 +6,7 @@ This project follows Semantic Versioning. During 0.x, a minor version may change
 
 - Correct WhatsApp and Google Chat link text in both drafts and API bodies. For example, `**[guide](https://y.org)**` becomes `*guide:* https://y.org`, and `(see [faq](https://z.org))` becomes `(see faq: https://z.org)`. Consumers comparing exact output should update their snapshots.
 - A plain host label such as `[x.org](https://x.org/path?q=1)` becomes `https://x.org/path?q=1`. Ambiguous continuations such as `.com` and `/more` stay separated from the destination.
+- Extend the offline browser playground with Telegram and Slack API bodies and diagnostics. Document draft feature support and streaming input, and add Python 3.13/3.14 CI and cross-language Unicode coverage.
 
 ## [0.3.0](https://github.com/jmeinke/mdto-messages/releases/tag/v0.3.0) - 2026-11-29
 

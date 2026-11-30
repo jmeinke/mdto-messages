@@ -37,7 +37,11 @@ Each source row becomes one bullet, including for numeric data. Long rows can wr
 | `[x.org](https://x.org/path?q=1)` | `https://x.org/path?q=1` |
 | `[guide](https://y.org).com` | `guide: https://y.org .com` |
 
-The fixtures verify generated draft strings and API bodies. Sentence punctuation stays next to the URL at the end of a sentence or before whitespace. Text that could extend a destination receives a separating space. **Client verification pending:** to check link detection in a receiving app, copy the link address from the rendered message and compare it with the Markdown destination. Also check whether the label appears bold. Record the app, platform and version with the observation.
+The fixtures verify generated draft strings and API bodies. Sentence punctuation stays next to the URL at the end of a sentence or before whitespace. Text that could extend a destination receives a separating space.
+
+**WhatsApp for Android, 2026-11-30** (sent self-chat message, app version unrecorded). The visible link underline ended before the sentence period and closing parenthesis. In `*guide:* https://example.org/start`, the label and colon appeared bold and the URL was a separate link. Both `*Beispiel ✅*` and `*Beispiel* ✅` displayed the bold word and a visible check mark.
+
+**Google Chat:** the same sent-message comparison is pending. Check the copied link addresses as well as the rendered label and emoji. Record the platform and app or browser version when available.
 
 Email drafts return semantic HTML and a readable text alternative with labeled rows. Plaintext uses those labels and paragraph breaks without chat markers. Applications select clipboard formats and handle conversion-limit errors. For Slack and Teams, test rich paste in the target editor separately from API delivery. The offline fixtures verify generated content; clipboard fidelity in individual client versions requires a paste test.
 

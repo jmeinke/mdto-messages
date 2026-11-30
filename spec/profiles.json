@@ -244,7 +244,7 @@
     "name": "Mail addresses and literal web destinations",
     "target": "whatsapp",
     "input": "[Mail](mailto:a@example.org) and <https://example.org/a_b>.",
-    "text": "Mail (mailto:a@example.org) and https://example.org/a_b .",
+    "text": "Mail (mailto:a@example.org) and https://example.org/a_b.",
     "html": null,
     "warnings": []
   },
@@ -366,7 +366,7 @@
     "name": "Literal punctuation and style boundaries around web links",
     "input": "**[Docs](https://x.org)** and _[More](https://x.org/a)_. See [Home](https://x.org).",
     "target": "whatsapp",
-    "text": "*Docs: https://x.org * and _More: https://x.org/a _. See Home: https://x.org .",
+    "text": "*Docs:* https://x.org and _More:_ https://x.org/a. See Home: https://x.org.",
     "html": null,
     "warnings": []
   },
@@ -374,7 +374,7 @@
     "name": "Heading with web destination",
     "input": "### [Docs](https://x.org/start)",
     "target": "whatsapp",
-    "text": "*Docs: https://x.org/start *",
+    "text": "*Docs:* https://x.org/start",
     "html": null,
     "warnings": [
       "FORMAT_AS_TEXT"
@@ -394,7 +394,7 @@
     "name": "whatsapp URL boundary uses existing whitespace and preserves URL punctuation",
     "target": "whatsapp",
     "input": "[A](https://example.org/path.)! [B](https://example.org)  \n[C](https://example.org), [D](https://example.org) end. [E](https://example.org)",
-    "text": "A: https://example.org/path. ! B: https://example.org\nC: https://example.org , D: https://example.org end. E: https://example.org",
+    "text": "A: https://example.org/path.! B: https://example.org\nC: https://example.org, D: https://example.org end. E: https://example.org",
     "html": null,
     "warnings": []
   },
@@ -402,7 +402,7 @@
     "name": "google-chat URL boundary uses existing whitespace and preserves URL punctuation",
     "target": "google-chat",
     "input": "[A](https://example.org/path.)! [B](https://example.org)  \n[C](https://example.org), [D](https://example.org) end. [E](https://example.org)",
-    "text": "A: https://example.org/path. ! B: https://example.org\nC: https://example.org , D: https://example.org end. E: https://example.org",
+    "text": "A: https://example.org/path.! B: https://example.org\nC: https://example.org, D: https://example.org end. E: https://example.org",
     "html": null,
     "warnings": []
   }

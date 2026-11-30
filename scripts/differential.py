@@ -51,6 +51,11 @@ inputs += [
     "| Plan | Price | Owner |\n|---|---|---|\n| Pro | 12 | Sam |\n| Free | 0 | |",
     "Read [More](https://example.org/a%2Fb?x=1&amp;y=2) or <https://example.org/a_b>.",
 ]
+inputs += [
+    "Read **the _[guide](https://example.org)_!** Next: ([example.org](https://example.org/path)).",
+    "[one](https://x.org).[two](https://y.org) and **[x.org](https://x.org)**",
+    "[Docs](https://example.org/a(b)) and [DOCS](https://example.org/): next.",
+]
 data=json.dumps(inputs)
 def run(cmd,cwd):
     return json.loads(subprocess.run(cmd,input=data,text=True,capture_output=True,check=True,cwd=cwd).stdout)

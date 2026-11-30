@@ -783,7 +783,7 @@
         "messaging_product": "whatsapp",
         "type": "text",
         "text": {
-          "body": "See Details: https://example.org/start .\n\n*More: https://example.org/next *",
+          "body": "See Details: https://example.org/start.\n\n*More:* https://example.org/next",
           "preview_url": false
         }
       }
@@ -796,7 +796,203 @@
     "input": "See [Details](https://example.org/start).\n\n**[More](https://example.org/next)**",
     "messages": [
       {
-        "text": "See Details: https://example.org/start .\n\n*More: https://example.org/next *",
+        "text": "See Details: https://example.org/start.\n\n*More:* https://example.org/next",
+        "markupSyntax": "MARKUP_SYNTAX_CHAT"
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "whatsapp: sentence punctuation and a closing parenthesis",
+    "input": "See [docs](https://x.org). (see [faq](https://z.org)), then go.",
+    "target": "whatsapp",
+    "messages": [
+      {
+        "messaging_product": "whatsapp",
+        "type": "text",
+        "text": {
+          "body": "See docs: https://x.org. (see faq: https://z.org), then go.",
+          "preview_url": false
+        }
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "whatsapp: format a terminal link label",
+    "input": "**[guide](https://y.org)** and *[faq](https://z.org)*.",
+    "target": "whatsapp",
+    "messages": [
+      {
+        "messaging_product": "whatsapp",
+        "type": "text",
+        "text": {
+          "body": "*guide:* https://y.org and _faq:_ https://z.org.",
+          "preview_url": false
+        }
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "whatsapp: format a terminal link followed by punctuation inside emphasis",
+    "input": "**[guide](https://y.org)!**",
+    "target": "whatsapp",
+    "messages": [
+      {
+        "messaging_product": "whatsapp",
+        "type": "text",
+        "text": {
+          "body": "*guide:* https://y.org!",
+          "preview_url": false
+        }
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "whatsapp: protect ambiguous URL continuations",
+    "input": "[g](https://x.org).com [g](https://x.org)/more [g](https://x.org)-tail [g](https://x.org)next [g](https://x.org)?q",
+    "target": "whatsapp",
+    "messages": [
+      {
+        "messaging_product": "whatsapp",
+        "type": "text",
+        "text": {
+          "body": "g: https://x.org .com g: https://x.org /more g: https://x.org -tail g: https://x.org next g: https://x.org ?q",
+          "preview_url": false
+        }
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "whatsapp: protect continuation across adjacent Markdown nodes",
+    "input": "[g](https://x.org).[h](https://y.org)",
+    "target": "whatsapp",
+    "messages": [
+      {
+        "messaging_product": "whatsapp",
+        "type": "text",
+        "text": {
+          "body": "g: https://x.org .h: https://y.org",
+          "preview_url": false
+        }
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "whatsapp: deduplicate only the exact visible host",
+    "input": "[x.org](https://x.org) [X.ORG](https://x.org:8443/path?q=v#s) [www.x.org](https://x.org)",
+    "target": "whatsapp",
+    "messages": [
+      {
+        "messaging_product": "whatsapp",
+        "type": "text",
+        "text": {
+          "body": "https://x.org https://x.org:8443/path?q=v#s www.x.org: https://x.org",
+          "preview_url": false
+        }
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "whatsapp: keep a bare destination separate from preceding prose",
+    "input": "Go[x.org](https://x.org) ([y.org](https://y.org))",
+    "target": "whatsapp",
+    "messages": [
+      {
+        "messaging_product": "whatsapp",
+        "type": "text",
+        "text": {
+          "body": "Go https://x.org (https://y.org)",
+          "preview_url": false
+        }
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "google-chat: sentence punctuation and a closing parenthesis",
+    "input": "See [docs](https://x.org). (see [faq](https://z.org)), then go.",
+    "target": "google-chat",
+    "messages": [
+      {
+        "text": "See docs: https://x.org. (see faq: https://z.org), then go.",
+        "markupSyntax": "MARKUP_SYNTAX_CHAT"
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "google-chat: format a terminal link label",
+    "input": "**[guide](https://y.org)** and *[faq](https://z.org)*.",
+    "target": "google-chat",
+    "messages": [
+      {
+        "text": "*guide:* https://y.org and _faq:_ https://z.org.",
+        "markupSyntax": "MARKUP_SYNTAX_CHAT"
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "google-chat: format a terminal link followed by punctuation inside emphasis",
+    "input": "**[guide](https://y.org)!**",
+    "target": "google-chat",
+    "messages": [
+      {
+        "text": "*guide:* https://y.org!",
+        "markupSyntax": "MARKUP_SYNTAX_CHAT"
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "google-chat: protect ambiguous URL continuations",
+    "input": "[g](https://x.org).com [g](https://x.org)/more [g](https://x.org)-tail [g](https://x.org)next [g](https://x.org)?q",
+    "target": "google-chat",
+    "messages": [
+      {
+        "text": "g: https://x.org .com g: https://x.org /more g: https://x.org -tail g: https://x.org next g: https://x.org ?q",
+        "markupSyntax": "MARKUP_SYNTAX_CHAT"
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "google-chat: protect continuation across adjacent Markdown nodes",
+    "input": "[g](https://x.org).[h](https://y.org)",
+    "target": "google-chat",
+    "messages": [
+      {
+        "text": "g: https://x.org .h: https://y.org",
+        "markupSyntax": "MARKUP_SYNTAX_CHAT"
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "google-chat: deduplicate only the exact visible host",
+    "input": "[x.org](https://x.org) [X.ORG](https://x.org:8443/path?q=v#s) [www.x.org](https://x.org)",
+    "target": "google-chat",
+    "messages": [
+      {
+        "text": "https://x.org https://x.org:8443/path?q=v#s www.x.org: https://x.org",
+        "markupSyntax": "MARKUP_SYNTAX_CHAT"
+      }
+    ],
+    "warnings": []
+  },
+  {
+    "name": "google-chat: keep a bare destination separate from preceding prose",
+    "input": "Go[x.org](https://x.org) ([y.org](https://y.org))",
+    "target": "google-chat",
+    "messages": [
+      {
+        "text": "Go https://x.org (https://y.org)",
         "markupSyntax": "MARKUP_SYNTAX_CHAT"
       }
     ],

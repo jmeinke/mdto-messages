@@ -9,7 +9,9 @@ export interface Fragment {
   text: string;
   nodes: DocumentNode[];
   htmlSize: number;
-  endsInWebLink?: boolean;
+  startsWithWebURL?: boolean;
+  // Length of the terminal URL and any attached sentence punctuation.
+  webTailLength?: number;
 }
 const escape = (s: string) =>
   s
@@ -52,7 +54,8 @@ export function wrap(
   const node = { kind, ...attributes, children: part.nodes };
   return {
     text: part.text,
-    endsInWebLink: part.endsInWebLink,
+    startsWithWebURL: part.startsWithWebURL,
+    webTailLength: part.webTailLength,
     nodes: [node],
     htmlSize:
       part.htmlSize +
@@ -60,23 +63,62 @@ export function wrap(
       (voidElement(kind) ? 0 : kind.length + 3),
   };
 }
-export function linkBoundary(endsInWebLink: boolean | undefined, next: string): string {
-  return endsInWebLink && /^[^\p{White_Space}\uFEFF]/u.test(next) ? " " : "";
+const leadingPunctuation = /^[.,!?:;)\]}]*/;
+const whitespace = /[\p{White_Space}\uFEFF]/u;
+const leftDelimiter = /[\p{White_Space}\uFEFF(\[{]$/u;
+
+export function markText(part: Fragment, delimiter: string): void {
+  if (!part.webTailLength) {
+    part.text = delimiter + part.text + delimiter;
+    part.startsWithWebURL = false;
+    return;
+  }
+  const prefix = part.text.slice(0, -part.webTailLength);
+  const content = prefix.replace(/[\p{White_Space}\uFEFF]+$/u, "");
+  if (content) {
+    const gap = prefix.slice(content.length) || " ";
+    part.text = delimiter + content + delimiter + gap + part.text.slice(prefix.length);
+    part.startsWithWebURL = false;
+  }
 }
 
 export function join(parts: Fragment[], sep = ""): Fragment {
   const nodes: DocumentNode[] = [];
   let htmlSize = 0;
   const text: string[] = [];
-  let endsInWebLink = false;
+  let startsWithWebURL = false;
+  let webTailLength = 0;
+  // A punctuation-only sibling is terminal only if the following text permits it.
+  const punctuationLengths: number[] = [];
+  const canFollowURL: boolean[] = [];
+  if (parts.some(part => part.webTailLength)) {
+    let terminal = true;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const value = parts[i].text;
+      const count = leadingPunctuation.exec(value)![0].length;
+      if (count < value.length) terminal = whitespace.test(value[count]);
+      else if (sep) terminal = true;
+      punctuationLengths[i] = count;
+      canFollowURL[i] = terminal;
+    }
+  }
   for (const [i, part] of parts.entries()) {
     if (i && sep) {
-      text.push(linkBoundary(endsInWebLink, sep), sep);
-      endsInWebLink = false;
+      text.push(sep);
+      webTailLength = 0;
     }
     if (part.text) {
-      text.push(linkBoundary(endsInWebLink, part.text), part.text);
-      endsInWebLink = !!part.endsInWebLink;
+      const before = text[text.length - 1];
+      if (!before) startsWithWebURL = !!part.startsWithWebURL;
+      const gap = (webTailLength && !canFollowURL[i]) ||
+        (before && part.startsWithWebURL && !leftDelimiter.test(before));
+      if (gap) text.push(" ");
+      text.push(part.text);
+      if (webTailLength && !gap && punctuationLengths[i] === part.text.length) {
+        webTailLength += part.text.length;
+      } else {
+        webTailLength = part.webTailLength ?? 0;
+      }
     }
     htmlSize += part.htmlSize;
     for (const node of part.nodes) {
@@ -86,7 +128,7 @@ export function join(parts: Fragment[], sep = ""): Fragment {
       else nodes.push(node);
     }
   }
-  return { text: text.join(""), endsInWebLink, nodes, htmlSize };
+  return { text: text.join(""), startsWithWebURL, webTailLength, nodes, htmlSize };
 }
 export function contains(nodes: DocumentNode[], kind: string): boolean {
   return nodes.some((n) => n.kind === kind || contains(n.children, kind));

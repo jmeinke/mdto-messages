@@ -26,7 +26,7 @@ Choose the package for your application. Each implementation runs locally.
 From a module using Go 1.26 or newer, run:
 
 ```sh
-go get github.com/jmeinke/mdto-messages@v0.3.0
+go get github.com/jmeinke/mdto-messages
 ```
 
 ```go
@@ -44,7 +44,7 @@ fmt.Println(draft.Text) // *Ship* today
 Install into a Python 3.10+ environment:
 
 ```sh
-python -m pip install mdto-messages==0.3.0
+python -m pip install mdto-messages
 ```
 
 ```python
@@ -59,7 +59,7 @@ body = to_messages("**Ship** today", "telegram").messages[0]
 Use Node.js 20.19 or newer.
 
 ```sh
-npm install mdto-messages@0.3.0
+npm install mdto-messages
 ```
 
 ```js
@@ -82,6 +82,22 @@ Use `convert` for text or an HTML fragment a person can paste. Use `toMessages` 
 
 For an application that only sends to Slack, Slack’s own Markdown block may already cover its rendering needs. mdto-messages is useful when the same response travels to several destinations, or when the application needs separate links, formatting entities, or diagnostics before sending. [Choosing a renderer](docs/alternatives.md) · [Platform details](docs/platforms.md) · [Examples for Telegram, Slack and email](docs/how-to.md) · [API reference](docs/api.md)
 
+### What survives in a draft?
+
+| Markdown | Email, HTML and Teams | Slack composer | WhatsApp and Google Chat | Plaintext and Signal |
+|---|---|---|---|---|
+| Table | HTML table | Labeled rows | One bullet per row, with column names | Labeled rows |
+| Task item | List with a check symbol | List with a check symbol | Text list with a check symbol | Text list with a check symbol |
+| Code block | Preformatted code | Preformatted code | Fenced text when the content permits | Code text |
+| Named web link | Clickable label | Clickable label | `Label: URL` | `Label (URL)` |
+| Image | Link for an allowed destination | Link for an allowed destination | Description and address | Description and address |
+
+Drafts report transformations such as `TABLE_AS_ROWS` and `IMAGE_AS_LINK` in `diagnostics`. The [platform guide](docs/platforms.md) covers the other targets and API-specific behavior.
+
+**Streaming LLM output.** Accumulate decoded chunks from one response up to the input limit and convert the complete Markdown once. A closing fence, emphasis delimiter or link definition in a later chunk can change how an earlier line renders. If you preview a partial response, convert the accumulated prefix again and replace the preview. Send API messages after the response is complete.
+
+To inspect Telegram entities, Slack blocks and diagnostics locally, [build the offline browser playground](docs/how-to.md#try-the-browser-example-offline).
+
 ## Platform guides
 
 - [How do I send Markdown to Telegram without parse mode?](docs/telegram.md)
@@ -94,8 +110,10 @@ For an application that only sends to Slack, Slack’s own Markdown block may al
 
 Composer behavior varies by app and version. The repository tests output and request shapes locally. A diagnostic identifies a supported transformation that loses formatting. Choose the strict policy to reject such a conversion. The initial input limit is 32,768 UTF-16 units. Node, depth and output budgets also apply. [Limits and trust boundary](docs/security/threat-model.md) · [Benchmarks](docs/benchmarks/README.md)
 
-Node 20.19 and Python 3.10 are compatibility floors for existing applications. CI also exercises Node 24 and Python 3.12. For a new deployment, choose a runtime receiving security updates from its provider.
+Node 20.19 and Python 3.10 are compatibility floors for existing applications. CI also exercises Node 24 and Python 3.12, 3.13 and 3.14. For a new deployment, choose a runtime receiving security updates from its provider.
 
-Median conversion time for the 4,640-byte workload was 0.375 ms in TypeScript and 0.266 ms in Go on an Apple M5 Max. [Workload and measurements](docs/benchmarks/README.md)
+Median conversion time for the 4,640-byte workload was 0.375 ms in TypeScript, 0.266 ms in Go and 3.696 ms in Python on an Apple M5 Max. The full 0.3.0 browser ESM bundle measures 104.7 KiB minified and 37.9 KiB gzipped. Node.js and bundled browser ESM are tested; Bun, Deno and edge workers are outside the CI matrix. [Workload and measurements](docs/benchmarks/README.md)
+
+Before 1.0, we plan to verify representative drafts in the receiving apps and document which output details consumers can rely on across releases. We will group planned changes to rendered output into minor releases and reserve patches for corrections to existing behavior.
 
 During 0.x, a minor release may change a public API. Patch releases preserve public signatures. Breaking changes and migrations belong in the [changelog](CHANGELOG.md). Project code is licensed under [MIT](LICENSE).

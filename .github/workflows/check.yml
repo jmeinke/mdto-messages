@@ -27,6 +27,20 @@ jobs:
       - run: go test ./...
       - working-directory: packages/python
         run: python -m pip install . && python -m unittest discover -s tests
+  python-compatibility:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python }}
+      - working-directory: packages/python
+        run: python -m pip install . && python -m unittest discover -s tests
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -48,6 +62,16 @@ jobs:
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
         with:
           version: "0.10.6"
+      - name: Check package versions agree
+        run: |
+          python - <<'PYTHON'
+          import json, tomllib
+          from pathlib import Path
+          npm = json.loads(Path("package.json").read_text())["version"]
+          python = tomllib.loads(Path("packages/python/pyproject.toml").read_text())["project"]["version"]
+          if npm.replace("-rc.", "rc") != python:
+              raise SystemExit(f"Package versions differ: npm {npm}, Python {python}")
+          PYTHON
       - run: npm ci --ignore-scripts && npm test && npm pack --dry-run --ignore-scripts
       - run: npm run build:example
       - run: npm audit --audit-level=high

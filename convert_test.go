@@ -48,6 +48,17 @@ func TestConformance(t *testing.T) {
 		}
 	}
 }
+func TestDefaultInputBoundary(t *testing.T) {
+	atLimit := strings.Repeat("😀", 16384)
+	result, err := Convert(atLimit, Plaintext)
+	if err != nil || result.Text != atLimit {
+		t.Fatalf("conversion at 32768 UTF-16 units failed: %v", err)
+	}
+	if _, err := Convert(atLimit+"x", Plaintext); !errors.Is(err, ErrLimit) {
+		t.Fatalf("at 32769 UTF-16 units got %v, want ErrLimit", err)
+	}
+}
+
 func FuzzConvert(f *testing.F) {
 	for _, s := range []string{"Hi 😀", "## A", "[link](/a)", "|a|b|", "- one\n  - two"} {
 		f.Add(s)

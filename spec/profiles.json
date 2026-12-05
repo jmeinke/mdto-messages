@@ -602,5 +602,236 @@
     "warnings": [
       "TABLE_AS_ROWS"
     ]
+  },
+  {
+    "name": "AI draft keeps prose inside dollar and bracket delimiters",
+    "input": "$5 and 10$; Budget: $500 for flights, hotel 300$; \\(see note 3\\)",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$5 and 10$; Budget: $500 for flights, hotel 300$; \\(see note 3\\)",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft supports the common Unicode formula grammar",
+    "input": "$x = ?$; $50\\%$; $a \\, b$; $sin(x) \\to 1$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "x = ?; 50%; a b; sin(x) → 1",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft keeps attached dollars in a word",
+    "input": "a$x$ and $y$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "a$x$ and y",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft email link label uses the authored destination",
+    "input": "[https://example.org](https://example.org/docs)",
+    "target": "email",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "https://example.org (https://example.org/docs)",
+    "html": "<p><a href=\"https://example.org/docs\">https://example.org</a></p>",
+    "warnings": []
+  },
+  {
+    "name": "AI draft quote on a text-only target",
+    "input": "> notes",
+    "target": "threema",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "> notes",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "AI draft literal stars inside chat math",
+    "input": "\\(a*b*c\\)",
+    "target": "whatsapp",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "a*b*c",
+    "html": null,
+    "warnings": [
+      "AMBIGUOUS_MARKER"
+    ]
+  },
+  {
+    "name": "AI draft arithmetic with Telegram marker characters",
+    "input": "2*3*4",
+    "target": "telegram",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "2*3*4",
+    "html": null,
+    "warnings": [
+      "AMBIGUOUS_MARKER"
+    ]
+  },
+  {
+    "name": "AI draft code-table diagnostics for a text-only target",
+    "input": "|A|B|\n|-|-|\n|1|2|",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true,
+      "tableMode": "code"
+    },
+    "hasTable": true,
+    "text": "A | B\n1 | 2",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT",
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "AI draft retains the complete query license_key=k",
+    "input": "https://a.example/p?license_key=k&utm_source=x",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "https://a.example/p?license_key=k&utm_source=x",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft retains the complete query hmac_sha256=ab",
+    "input": "https://a.example/p?hmac_sha256=ab&utm_source=x",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "https://a.example/p?hmac_sha256=ab&utm_source=x",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft retains the complete query sid=1",
+    "input": "https://a.example/p?sid=1&utm_source=x",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "https://a.example/p?sid=1&utm_source=x",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft retains the complete query a%5B%5D=1",
+    "input": "https://a.example/p?a%5B%5D=1&utm_source=x",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "https://a.example/p?a%5B%5D=1&utm_source=x",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft retains the complete query a=b=c",
+    "input": "https://a.example/p?a=b=c&utm_source=x",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "https://a.example/p?a=b=c&utm_source=x",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft preserves function argument parentheses",
+    "input": "f([x](https://a.example))",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "f(x (https://a.example))",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft preserves the outer list number in a nested opening",
+    "input": "5. 1. a",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "5. 1. a",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft recognizes CRLF table rows",
+    "input": "| A | B |\r\n|--|--|\r\n| 1 | 2 |",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": true,
+    "text": "A: 1\nB: 2",
+    "html": null,
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "AI draft leaves general HTML footnote layout alone",
+    "input": "Ref[^n].\n\n[^n]: Note.",
+    "target": "html",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "Ref[1].\n\n[1] Note.",
+    "html": "<p>Ref[1].</p><div>[1] <p>Note.</p></div>",
+    "warnings": []
+  },
+  {
+    "name": "AI draft keeps rich Slack card paragraphs",
+    "input": "| A | B |\n|--|--|\n| 1 | **x** |",
+    "target": "slack",
+    "options": {
+      "aiDraft": true,
+      "tableMode": "cards"
+    },
+    "hasTable": true,
+    "text": "A: 1\nB: x",
+    "html": "<p>A: 1<br>B: <strong>x</strong></p>",
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
   }
 ]

@@ -4,7 +4,7 @@
 import type { TokenizerExtension } from "marked";
 import { normalizeLink } from "./links.js";
 
-/** Longest span, in UTF-16 units, scanned for a closing math delimiter. */
+/** Maximum UTF-8 bytes interpreted as math; longer pairs remain source text. */
 const MATH_LIMIT = 1024;
 const SUPERSCRIPT: Record<string, string> = {
   "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴",
@@ -27,18 +27,27 @@ const COMMANDS: Record<string, string> = {
   theta: "θ", lambda: "λ", mu: "μ", pi: "π", sigma: "σ", tau: "τ",
   phi: "φ", omega: "ω", Delta: "Δ", Sigma: "Σ", Omega: "Ω",
 };
-const plainMath = /^[\p{L}\p{N}\s*+\-=<>()[\],.;:/|!']$/u;
+const mathWords = new Set(["sin", "cos", "tan", "log", "ln", "exp", "lim", "max", "min", "mod"]);
+const utf8 = new TextEncoder();
+const plainMath = /^[\p{L}\p{N}\s*+\-=<>()[\],.;:/|!'?]$/u;
 
 /**
  * Convert a simple math expression to Unicode text. Returns undefined for
  * anything unknown or ambiguous so the caller can keep the source verbatim.
  */
 export function convertMath(body: string): string | undefined {
-  if (body.length > MATH_LIMIT) return undefined;
+  if (body.length > MATH_LIMIT || utf8.encode(body).length > MATH_LIMIT) return undefined;
+  const word = /\p{L}+/uy;
   let out = "";
   for (let i = 0; i < body.length; ) {
     const c = String.fromCodePoint(body.codePointAt(i)!);
     if (c === "\\") {
+      const escaped = body[i + 1];
+      if (escaped === "%" || (escaped !== undefined && ",;: ".includes(escaped))) {
+        out += escaped === "%" ? "%" : " ";
+        i += 2;
+        continue;
+      }
       const command = /^\\([A-Za-z]{1,24})(?![A-Za-z])/.exec(
         body.slice(i, i + 26),
       );
@@ -48,6 +57,7 @@ export function convertMath(body: string): string | undefined {
       continue;
     }
     if (c === "^" || c === "_") {
+      if (!out.trim()) return undefined;
       const map = c === "^" ? SUPERSCRIPT : SUBSCRIPT;
       let group: string;
       if (body[i + 1] === "{") {
@@ -66,11 +76,19 @@ export function convertMath(body: string): string | undefined {
       }
       continue;
     }
+    if (/\p{L}/u.test(c)) {
+      word.lastIndex = i;
+      const name = word.exec(body)![0];
+      if (Array.from(name).length > 2 && !mathWords.has(name)) return undefined;
+      out += name;
+      i += name.length;
+      continue;
+    }
     if (!plainMath.test(c)) return undefined;
     out += c;
     i += c.length;
   }
-  out = out.trim();
+  out = out.trim().replace(/\s+/gu, " ");
   return out || undefined;
 }
 
@@ -168,7 +186,12 @@ export const draftExtensions: TokenizerExtension[] = [
         if (mathOpener(src, m.index)) return m.index;
       return undefined;
     },
-    tokenizer(src: string) {
+    tokenizer(src, tokens) {
+      // Marked passes the unconsumed suffix here. Its start hint alone has
+      // no access to the character preceding a dollar at suffix index zero.
+      const previous = tokens.at(-1)?.raw;
+      if (src[0] === "$" && src[1] !== "$" && previous && /[\p{L}\p{N}]$/u.test(previous))
+        return undefined;
       const match = matchMath(src);
       return match
         ? { type: "draftMath", raw: match.raw, text: match.body }
@@ -191,7 +214,7 @@ const trackingKeys = new Set([
 ]);
 // Any key that may carry a signature or credential keeps the URL untouched.
 const sensitiveKey =
-  /^(?:x-amz-|x-goog-|x-ms-|x-cos-|x-oss-)|sig|token|auth|key|secret|credential|hmac|policy|expires|password|session|nonce|hash|^code$|^state$|^jwt$/i;
+  /^(?:x-amz-|x-goog-|x-ms-|x-cos-|x-oss-)|sig|token|auth|key|secret|credential|hmac|policy|expires|password|session|nonce|hash|^(?:code|state|jwt|sid|se|sp|sv|sr|st|skoid|ske)$/i;
 
 /**
  * Remove known utm_* parameters from an ordinary http(s) URL. The functional
@@ -206,19 +229,14 @@ export function stripTracking(url: string): string {
   const mark = beforeHash.indexOf("?");
   if (mark < 0) return url;
   const query = beforeHash.slice(mark + 1);
-  if (!query || query.includes(";")) return url;
+  if (!query || query.includes(";") || /%(?![0-9a-f]{2})/i.test(url)) return url;
   const pairs = query.split("&");
   if (pairs.length > 256) return url;
   const kept: string[] = [];
   for (const pair of pairs) {
-    let key: string;
-    try {
-      key = decodeURIComponent(pair.split("=", 1)[0].replace(/\+/g, " "));
-    } catch {
-      return url;
-    }
-    if (!/^[A-Za-z0-9_.\-[\]]+$/.test(key) || sensitiveKey.test(key))
-      return url;
+    const match = /^([A-Za-z0-9_.\-[\]]+)(?:=[^=]*)?$/.exec(pair);
+    if (!match || sensitiveKey.test(match[1])) return url;
+    const key = match[1];
     if (!trackingKeys.has(key.toLowerCase())) kept.push(pair);
   }
   if (kept.length === pairs.length) return url;

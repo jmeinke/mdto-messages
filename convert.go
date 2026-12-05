@@ -543,7 +543,7 @@ func (r *renderer) renderContainer(n ast.Node, depth int) (fragment, error) {
 	switch t := n.(type) {
 	case *ext.Footnote:
 		label := literal(fmt.Sprintf("[%d] ", t.Index))
-		if r.opts.AIDraft && len(parts) > 0 && len(parts[0].nodes) == 1 && parts[0].nodes[0].Kind == "p" {
+		if r.opts.AIDraft && r.target == Email && len(parts) > 0 && len(parts[0].nodes) == 1 && parts[0].nodes[0].Kind == "p" {
 			// Keep the label inside the first paragraph so mail clients do not
 			// render it on a line of its own.
 			first := parts[0]
@@ -576,10 +576,11 @@ func (r *renderer) renderContainer(n ast.Node, depth int) (fragment, error) {
 	case *ast.Blockquote:
 		p := wrap("blockquote", join(parts, sep))
 		if !r.rich {
-			switch {
-			case r.opts.AIDraft, r.target == WhatsApp, r.target == GoogleChat, r.target == Telegram, r.target == Discord:
+			native := r.target == WhatsApp || r.target == GoogleChat || r.target == Telegram || r.target == Discord
+			if r.opts.AIDraft || native {
 				p.text = "> " + strings.ReplaceAll(p.text, "\n", "\n> ")
-			default:
+			}
+			if !native {
 				return p, r.warn("FORMAT_AS_TEXT")
 			}
 		}
@@ -612,7 +613,11 @@ func (r *renderer) renderContainer(n ast.Node, depth int) (fragment, error) {
 					r.source[start-1] == '*' && r.source[stop] == '*' &&
 					isDigit(r.source[start-2]) && isDigit(r.source[stop+1]) &&
 					strings.Trim(p.text, "0123456789") == "" {
-					return literal("*" + p.text + "*"), nil
+					p = literal("*" + p.text + "*")
+					if r.opts.AIDraft && r.marker != "" && r.target != WhatsApp {
+						return p, r.warn("AMBIGUOUS_MARKER")
+					}
+					return p, nil
 				}
 			}
 		}

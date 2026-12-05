@@ -433,7 +433,7 @@ class Renderer {
     this.markers = markers;
     const repeatedLabels =
       header.reduce((n, cell) => n + cell.text.length, 0) *
-      Math.max(rows.length, 1);
+      (enhanced ? Math.max(rows.length, 1) : rows.length);
     if (repeatedLabels > 262144) throw new ConversionError("LIMIT");
     const dash = this.mobileChat || enhanced;
     const value = (cell: Fragment) => (dash && !cell.text ? "—" : cell.text);
@@ -457,7 +457,7 @@ class Renderer {
     const text = cards.length
       ? cards.join(this.mobileChat ? "\n" : "\n\n")
       : header.map((h) => h.text).join(" | ");
-    if (mode === "cards" && this.rich && this.target !== "slack") {
+    if (mode === "cards" && this.rich) {
       const blocks = fieldRows.map((row) =>
         wrap(
           "p",
@@ -536,8 +536,8 @@ class Renderer {
         const content = this.render(note.content, 1, true);
         const section = join([literal(label), content]);
         const [first, ...rest] = content.nodes;
-        // Rich drafts keep the label inside the note's first paragraph.
-        if (this.draft && this.rich && first?.kind === "p") {
+        // Email drafts keep the label beside the opening line in mail clients.
+        if (this.draft && this.target === "email" && first?.kind === "p") {
           const labelNode = { kind: "text", text: label, children: [] };
           section.nodes = [
             { ...first, children: [labelNode, ...first.children] },

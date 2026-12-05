@@ -423,11 +423,12 @@ class _Renderer:
         rows = [[self.visit(cell, depth + 3) for cell in row.children] for row in trs]
         self.marker = marker
         header = rows[0]
-        if sum(len(c.text) for c in header) * max(1, len(rows) - 1) > self.budget:
+        enhanced = self.ai_draft or self.table_mode != "auto"
+        label_rows = max(1, len(rows) - 1) if enhanced else len(rows) - 1
+        if sum(len(c.text) for c in header) * label_rows > self.budget:
             raise ConversionError("LIMIT", "Table labels exceed the output budget.")
         if self.table_mode == "code":
             return self.render_table_code(rows)
-        enhanced = self.ai_draft or self.table_mode != "auto"
         body_rows = rows[1:]
         if enhanced and not body_rows:
             # A header-only table becomes one labeled row of empty fields.
@@ -516,6 +517,7 @@ class _Renderer:
     def fence_block(self, code: str) -> str:
         """Fence block code natively, or indent it when a fence cannot hold it."""
         if not self.marker or self.target == "threema":
+            self.warn("FORMAT_AS_TEXT")
             return code
         if "```" not in code:
             return "```\n" + code + "\n```"
@@ -562,7 +564,10 @@ class _Renderer:
                 if n.markup == "$" and re.fullmatch(r"[0-9.,]+", n.content)
                 else _draft.convert_math(n.content)
             )
-            return _literal(n.meta["raw"] if converted is None else converted)
+            value = n.meta["raw"] if converted is None else converted
+            if self.marker and re.search(r"[*_~`]", value):
+                self.warn("AMBIGUOUS_MARKER")
+            return _literal(value)
         if kind == "text" and self.ai_draft:
             return self.render_draft_text(n.content.replace("\f", "�"))
         if kind in ("text", "html_block", "html_inline"):
@@ -680,16 +685,17 @@ class _Renderer:
             ):
                 self.warn("FORMAT_AS_TEXT")
             if not self.rich and kind == "blockquote":
-                if self.ai_draft or self.target in (
+                native_quote = self.target in (
                     "whatsapp",
                     "google-chat",
                     "discord",
                     "telegram",
-                ):
+                )
+                if not native_quote:
+                    self.warn("FORMAT_AS_TEXT")
+                if self.ai_draft or native_quote:
                     # Nested quotes accumulate one "> " per level.
                     text = "\n".join("> " + line for line in text.split("\n"))
-                else:
-                    self.warn("FORMAT_AS_TEXT")
             if self.marker:
                 punctuation = {
                     "strong": self.marker,
@@ -870,7 +876,7 @@ class _Renderer:
                 link.parenthesized_link
                 and nodes[i].type == "link"
                 and nodes[i - 1].type == nodes[i + 1].type == "text"
-                and before.text.endswith("(")
+                and re.search(r"(?:^|\s)\($", before.text)
                 and after.text.startswith(")")
             ):
                 children[i - 1] = _literal(before.text[:-1])
@@ -882,19 +888,18 @@ class _Renderer:
         if kind == "footnote":
             # After a list or quote, the parser appends backlinks as block siblings.
             nodes_in_block = [c for c in nodes_in_block if c.type != "footnote_anchor"]
-        children = [
-            # Drafts keep "2*3*4" literal without first rendering emphasis.
-            _literal("*" + c.children[0].content + "*")
-            if self.ai_draft and _numeric_emphasis(nodes_in_block, i)
-            else self.visit(c, depth + 1)
-            for i, c in enumerate(nodes_in_block)
-        ]
-        if self.target == "whatsapp":
-            for i, part in enumerate(children):
-                if _numeric_emphasis(nodes_in_block, i):
-                    children[i] = _literal(
-                        "*" + nodes_in_block[i].children[0].content + "*"
-                    )
+        children = []
+        for i, child in enumerate(nodes_in_block):
+            if (self.ai_draft or self.target == "whatsapp") and _numeric_emphasis(
+                nodes_in_block, i
+            ):
+                if self.ai_draft and self.marker and self.target != "whatsapp":
+                    self.warn("AMBIGUOUS_MARKER")
+                elif not self.ai_draft:
+                    self.visit(child, depth + 1)
+                children.append(_literal("*" + child.children[0].content + "*"))
+            else:
+                children.append(self.visit(child, depth + 1))
         if self.ai_draft and kind == "inline":
             self.flatten_link_parentheses(nodes_in_block, children)
 

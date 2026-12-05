@@ -26,7 +26,7 @@ func TestAIDraftConversions(t *testing.T) {
 		{name: "paren and bracket math", input: `Sum \(a_1 + b^{n+1}\) is \[x \approx 2\]`, target: Plaintext, opts: aiDraft, text: "Sum a₁ + bⁿ⁺¹ is x ≈ 2"},
 		{name: "multi-line display math", input: "$$\nx^2\n$$", target: Plaintext, opts: aiDraft, text: "x²"},
 		{name: "unknown formula keeps source", input: "Total \\(\\frac{a}{b}\\) due", target: Plaintext, opts: aiDraft, text: "Total \\(\\frac{a}{b}\\) due"},
-		{name: "quoted unknown display math", input: "> $$\n> \\frac{a}{b}\n> $$", target: Plaintext, opts: aiDraft, text: "> $$\n> \\frac{a}{b}\n> $$"},
+		{name: "quoted unknown display math", input: "> $$\n> \\frac{a}{b}\n> $$", target: Plaintext, opts: aiDraft, text: "> $$\n> \\frac{a}{b}\n> $$", warnings: []string{"FORMAT_AS_TEXT"}},
 		{name: "currency stays", input: "Coffee $5 and tea $10", target: Plaintext, opts: aiDraft, text: "Coffee $5 and tea $10"},
 		{name: "currency amount pair", input: "Paid $5$ cash", target: Plaintext, opts: aiDraft, text: "Paid $5$ cash"},
 		{name: "prose words are ambiguous", input: "$5 and 10$", target: Plaintext, opts: aiDraft, text: "$5 and 10$"},
@@ -53,9 +53,12 @@ func TestAIDraftConversions(t *testing.T) {
 		{name: "code URL untouched", input: "`https://shop.example/?utm_source=a`", target: Telegram, opts: aiDraft, text: "`https://shop.example/?utm_source=a`"},
 		{name: "redundant link parentheses", input: "See ([docs](https://shop.example)).", target: Plaintext, opts: aiDraft, text: "See docs (https://shop.example)."},
 		{name: "real grouping kept", input: "See (the [docs](https://shop.example) here).", target: Plaintext, opts: aiDraft, text: "See (the docs (https://shop.example) here)."},
+		{name: "symbols after a Unicode word are not math", input: "é$x$", target: Plaintext, opts: aiDraft, text: "é$x$"},
+		{name: "currency in non-English prose", input: "$5 für 10$", target: Plaintext, opts: aiDraft, text: "$5 für 10$"},
+		{name: "CRLF table", input: "| A | B |\r\n|--|--|\r\n| 1 | 2 |", target: Plaintext, opts: aiDraft, text: "A: 1\nB: 2", hasTable: true, warnings: []string{"TABLE_AS_ROWS"}},
 		{name: "authored numbers", input: "3. Bread\n7. Milk", target: Plaintext, opts: aiDraft, text: "3. Bread\n7. Milk"},
-		{name: "nested quotes", input: "> Order\n>\n> > Item", target: Plaintext, opts: aiDraft, text: "> Order\n> \n> > Item"},
-		{name: "callout", input: "> [!NOTE]\n> Keep the receipt.", target: Plaintext, opts: aiDraft, text: "> Note: Keep the receipt."},
+		{name: "nested quotes", input: "> Order\n>\n> > Item", target: Plaintext, opts: aiDraft, text: "> Order\n> \n> > Item", warnings: []string{"FORMAT_AS_TEXT"}},
+		{name: "callout", input: "> [!NOTE]\n> Keep the receipt.", target: Plaintext, opts: aiDraft, text: "> Note: Keep the receipt.", warnings: []string{"FORMAT_AS_TEXT"}},
 		{name: "inline callout", input: "> [!warning] Total changed.", target: WhatsApp, opts: aiDraft, text: "> Warning: Total changed."},
 		{name: "footnote label in paragraph", input: "Total[^1].\n\n[^1]: Incl. VAT.", target: Email, opts: aiDraft, text: "Total[1].\n\n[1] Incl. VAT.", html: "<p>Total[1].</p><div><p>[1] Incl. VAT.</p></div>"},
 		{name: "email table styles", input: "| Item | Price |\n|:-|-:|\n| Tea | 2 |", target: Email, opts: aiDraft, hasTable: true, text: "Item: Tea\nPrice: 2",
@@ -142,6 +145,8 @@ func TestStripTracking(t *testing.T) {
 		"mailto:a@example.org?utm_source=x":                    "mailto:a@example.org?utm_source=x",
 		"https://a.example/p?ref=x":                            "https://a.example/p?ref=x",
 	}
+	badFragment := "https://a.example/p?utm_source=x&a=1#invalid%zz"
+	cases[badFragment] = badFragment
 	for in, want := range cases {
 		if got := stripTracking(in); got != want {
 			t.Errorf("stripTracking(%q) = %q, want %q", in, got, want)
@@ -154,10 +159,25 @@ func TestDraftMathBounds(t *testing.T) {
 	if _, err := ConvertWith(input, Plaintext, Options{AIDraft: true, MaxInputLength: 131072}); err != nil {
 		t.Fatal(err)
 	}
-	long := "$" + strings.Repeat("x", maxInlineMath+10) + "$"
-	r, err := ConvertWith(long, Plaintext, aiDraft)
-	if err != nil || r.Text != long {
-		t.Fatalf("overlong math changed: %v", err)
+	// Two-byte scalars distinguish a byte budget from a rune or UTF-16 budget.
+	// These are valid short variable expressions even at the boundary.
+	body := strings.Repeat("α+", 341) + "x"
+	if len(body) != maxMathBytes {
+		t.Fatalf("test length = %d", len(body))
+	}
+	for _, delimiters := range [][2]string{{"$", "$"}, {"$$", "$$"}, {`\(`, `\)`}, {`\[`, `\]`}} {
+		open, close := delimiters[0], delimiters[1]
+		for _, suffix := range []string{"", "1"} {
+			source := open + body + suffix + close
+			want := body
+			if suffix != "" {
+				want = source
+			}
+			got, err := ConvertWith(source, Plaintext, aiDraft)
+			if err != nil || got.Text != want {
+				t.Errorf("wrong output for %q and %d-byte formula: %v", open, len(body+suffix), err)
+			}
+		}
 	}
 }
 

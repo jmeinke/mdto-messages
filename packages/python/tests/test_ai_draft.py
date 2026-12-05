@@ -341,7 +341,12 @@ class Tables(unittest.TestCase):
             with self.subTest(target=target):
                 result = convert(RECEIPT_TABLE, target, table_mode="code")
                 self.assertEqual((result.text, result.html), (text, html))
-                self.assertEqual(codes(result), ["TABLE_AS_ROWS"])
+                expected = (
+                    ["FORMAT_AS_TEXT", "TABLE_AS_ROWS"]
+                    if target in {"plaintext", "threema"}
+                    else ["TABLE_AS_ROWS"]
+                )
+                self.assertEqual(codes(result), expected)
 
     def test_code_mode_with_fence_in_cell_is_indented(self):
         result = convert("| A |\n|---|\n| `` x```y `` |", "whatsapp", table_mode="code")
@@ -362,7 +367,7 @@ class Structure(unittest.TestCase):
     def test_nested_quote_depth_in_plain_text(self):
         result = draft("> Paid\n>\n> > Refunded")
         self.assertEqual(result.text, "> Paid\n> \n> > Refunded")
-        self.assertEqual(codes(result), [])
+        self.assertEqual(codes(result), ["FORMAT_AS_TEXT"])
 
     def test_callouts(self):
         cases = {

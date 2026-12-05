@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/yuin/goldmark/ast"
 	ext "github.com/yuin/goldmark/extension/ast"
@@ -19,9 +20,8 @@ import (
 
 // Bounds keep delimiter scanning linear in the input length.
 const (
-	maxInlineMath  = 512
-	maxDisplayMath = 2048
-	maxMathLines   = 32
+	maxMathBytes = 1024
+	maxMathLines = 32
 )
 
 var kindMath = ast.NewNodeKind("MDTOMath")
@@ -47,10 +47,6 @@ func (n *mathNode) Dump(source []byte, level int) { ast.DumpHelper(n, source, le
 type mathParser struct{}
 
 func (mathParser) Trigger() []byte { return []byte{'$', '\\'} }
-
-func isASCIIAlnum(c byte) bool {
-	return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
-}
 
 // A dollar or bracket that continues a bare URL token is part of the URL.
 func inBareURL(source []byte, start int) bool {
@@ -82,7 +78,8 @@ func (mathParser) Parse(_ ast.Node, block gmtext.Reader, _ gmparser.Context) ast
 		if line[1] == ' ' || line[1] == '\t' || line[1] == '\n' {
 			return nil
 		}
-		if start := segment.Start; start > 0 && (isASCIIAlnum(source[start-1]) || source[start-1] == '$') {
+		previous, _ := utf8.DecodeLastRune(source[:segment.Start])
+		if unicode.IsLetter(previous) || unicode.IsNumber(previous) || previous == '$' {
 			return nil
 		}
 	case line[0] == '\\' && line[1] == '(':
@@ -94,10 +91,6 @@ func (mathParser) Parse(_ ast.Node, block gmtext.Reader, _ gmparser.Context) ast
 	}
 	if inBareURL(source, segment.Start) {
 		return nil
-	}
-	limit := maxInlineMath
-	if display {
-		limit = maxDisplayMath
 	}
 	var raw, body []byte
 	raw = append(raw, open...)
@@ -129,7 +122,7 @@ func (mathParser) Parse(_ ast.Node, block gmtext.Reader, _ gmparser.Context) ast
 			body = append(body, current[from:i]...)
 			raw = append(raw, current[from:i+len(closing)]...)
 			block.Advance(i + len(closing))
-			return &mathNode{raw: string(raw), body: string(body), dollar: open == "$", oversized: len(body) > limit}
+			return &mathNode{raw: string(raw), body: string(body), dollar: open == "$", oversized: len(body) > maxMathBytes}
 		}
 		if !display || lines >= maxMathLines {
 			return nil
@@ -227,6 +220,11 @@ func convertMath(body string, dollar bool) (string, bool) {
 				j++
 			}
 			if j == i+1 {
+				if j < len(rs) && rs[j] == '%' {
+					b.WriteByte('%')
+					i = j + 1
+					continue
+				}
 				if j < len(rs) && strings.ContainsRune(",;: ", rs[j]) {
 					b.WriteByte(' ')
 					i = j + 1
@@ -275,13 +273,13 @@ func convertMath(body string, dollar bool) (string, bool) {
 				}
 				b.WriteRune(mapped)
 			}
-		case isASCIILetter(c):
+		case unicode.IsLetter(c):
 			j := i
-			for j < len(rs) && isASCIILetter(rs[j]) {
+			for j < len(rs) && unicode.IsLetter(rs[j]) {
 				j++
 			}
 			word := string(rs[i:j])
-			if len(word) > 2 && !mathWords[word] {
+			if j-i > 2 && !mathWords[word] {
 				return "", false // Prose words make the expression ambiguous.
 			}
 			b.WriteString(word)
@@ -291,14 +289,15 @@ func convertMath(body string, dollar bool) (string, bool) {
 				i++
 			}
 			b.WriteByte(' ')
-		case strings.ContainsRune("{}&#~$`%\"", c) || unicode.IsControl(c):
-			return "", false
-		default:
+		case unicode.IsNumber(c) || strings.ContainsRune("*+-=<>()[ ],.;:/|!'?", c):
 			b.WriteRune(c)
 			i++
+		default:
+			return "", false
 		}
 	}
-	return b.String(), true
+	value := strings.Join(strings.Fields(b.String()), " ")
+	return value, value != ""
 }
 
 var calloutMarker = regexp.MustCompile(`^\[!(?i:(NOTE|TIP|IMPORTANT|WARNING|CAUTION))\]`)
@@ -496,10 +495,7 @@ var trackingKeys = map[string]bool{
 var ordinaryKey = regexp.MustCompile(`^[A-Za-z0-9._\[\]-]+$`)
 
 var credentialKeys = map[string]bool{
-	"sig": true, "signature": true, "token": true, "key": true, "apikey": true, "api_key": true,
-	"access_token": true, "auth": true, "authorization": true, "hmac": true, "hash": true,
-	"expires": true, "policy": true, "key-pair-id": true, "jwt": true, "code": true, "state": true,
-	"nonce": true, "secret": true, "password": true, "credential": true, "session": true, "sid": true,
+	"jwt": true, "code": true, "state": true, "sid": true,
 	"se": true, "sp": true, "sv": true, "sr": true, "st": true, "skoid": true, "ske": true,
 }
 
@@ -509,7 +505,7 @@ func credentialKey(key string) bool {
 			return true
 		}
 	}
-	for _, part := range []string{"sig", "token", "secret", "auth", "signed", "credential", "password"} {
+	for _, part := range []string{"sig", "token", "auth", "key", "secret", "credential", "hmac", "policy", "expires", "password", "session", "nonce", "hash"} {
 		if strings.Contains(key, part) {
 			return true
 		}
@@ -530,15 +526,14 @@ func stripTracking(href string) string {
 	if !hasQuery || query == "" || len(href) > 4096 || strings.Count(query, "&") >= 256 {
 		return href
 	}
-	if _, err := url.ParseQuery(query); err != nil {
+	if _, err := url.PathUnescape(href); err != nil || strings.Contains(query, ";") {
 		return href
 	}
 	var kept []string
 	removed := false
 	for _, part := range strings.Split(query, "&") {
-		raw, _, _ := strings.Cut(part, "=")
-		key, err := url.QueryUnescape(raw)
-		if part == "" || err != nil || !ordinaryKey.MatchString(key) {
+		key, value, _ := strings.Cut(part, "=")
+		if !ordinaryKey.MatchString(key) || strings.Contains(value, "=") {
 			return href
 		}
 		key = strings.ToLower(key)
@@ -567,7 +562,7 @@ func stripTracking(href string) string {
 var (
 	bareURL        = regexp.MustCompile(`\b[Hh][Tt][Tt][Pp][Ss]?://[^\s<>"` + "`" + `]+`)
 	sourceMarker   = regexp.MustCompile(`【([0-9]{1,6})(?::[0-9]{1,6})?†[^】\n]{0,200}】`)
-	listItemNumber = regexp.MustCompile(`(?:^|[ \t>])([0-9]{1,9})[.)][ \t]*$`)
+	listItemNumber = regexp.MustCompile(`^([0-9]{1,9})[.)]`)
 )
 
 // trimURL removes trailing sentence punctuation and closing brackets that
@@ -624,16 +619,11 @@ func (r *renderer) draftText(value string) (fragment, error) {
 
 // sourceItemNumber reads the number authored before an ordered list item.
 func sourceItemNumber(item ast.Node, source []byte) (int, bool) {
-	n := item.FirstChild()
-	for n != nil && n.Type() == ast.TypeBlock && n.Lines().Len() == 0 {
-		n = n.FirstChild()
-	}
-	if n == nil || n.Type() != ast.TypeBlock {
+	start := item.Pos()
+	if start < 0 || start >= len(source) {
 		return 0, false
 	}
-	start := n.Lines().At(0).Start
-	lineStart := bytes.LastIndexByte(source[:start], '\n') + 1
-	m := listItemNumber.FindSubmatch(source[lineStart:start])
+	m := listItemNumber.FindSubmatch(source[start:])
 	if m == nil {
 		return 0, false
 	}
@@ -646,7 +636,12 @@ func sourceItemNumber(item ast.Node, source []byte) (int, bool) {
 func flattenLinkParentheses(parts []fragment) {
 	for i := 0; i+2 < len(parts); i++ {
 		if parts[i+1].displaySuffix && strings.HasSuffix(parts[i].text, "(") && strings.HasPrefix(parts[i+2].text, ")") {
-			parts[i].text = strings.TrimSuffix(parts[i].text, "(")
+			before := strings.TrimSuffix(parts[i].text, "(")
+			prev, _ := utf8.DecodeLastRuneInString(before)
+			if before != "" && !unicode.IsSpace(prev) {
+				continue
+			}
+			parts[i].text = before
 			parts[i+2].text = strings.TrimPrefix(parts[i+2].text, ")")
 		}
 	}

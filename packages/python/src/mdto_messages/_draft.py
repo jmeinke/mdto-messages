@@ -9,7 +9,10 @@ from markdown_it.rules_inline import StateInline
 # Bounded scans keep repeated unmatched delimiters linear in the input length.
 _MATH_SCAN = 1024
 _URL_LOOKBEHIND = 2048
-_MATH_MAX = 256
+_MATH_MAX = 1024
+_MATH_WORDS = frozenset(
+    ["sin", "cos", "tan", "log", "ln", "exp", "lim", "max", "min", "mod"]
+)
 
 _SUPERSCRIPT = dict(zip("0123456789+-=()ni", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ"))
 _SUBSCRIPT = dict(
@@ -150,7 +153,7 @@ def math_rule(state: StateInline, silent: bool) -> bool:
 def convert_math(inner: str) -> str | None:
     """Translate simple expressions to Unicode, or None to keep the source literally."""
     s = inner.strip()
-    if not s or len(s) > _MATH_MAX:
+    if not s or len(inner) > _MATH_MAX or len(inner.encode("utf-8")) > _MATH_MAX:
         return None
     out = []
     i = 0
@@ -161,27 +164,36 @@ def convert_math(inner: str) -> str | None:
             if command and command[1] in _COMMANDS:
                 out.append(_COMMANDS[command[1]])
                 i += len(command[0])
-            elif s[i + 1 : i + 2] == "%":
-                out.append("%")
+            elif i + 1 < len(s) and s[i + 1] in "%,;: ":
+                out.append("%" if s[i + 1] == "%" else " ")
                 i += 2
             else:
                 return None
         elif ch in "^_":
             table = _SUPERSCRIPT if ch == "^" else _SUBSCRIPT
             script = re.match(r"[\^_](?:\{([^{}]*)\}|(.))", s[i:], re.DOTALL)
-            if not script:
+            if not out or not script:
                 return None
             arg = script[1] if script[1] is not None else script[2]
             if not arg or any(c not in table for c in arg):
                 return None
             out.append("".join(table[c] for c in arg))
             i += len(script[0])
-        elif ch in "{}$&#~%":
-            return None
-        else:
+        elif ch.isalpha():
+            end = i + 1
+            while end < len(s) and s[end].isalpha():
+                end += 1
+            word = s[i:end]
+            if len(word) > 2 and word not in _MATH_WORDS:
+                return None
+            out.append(word)
+            i = end
+        elif ch.isnumeric() or ch.isspace() or ch in "*+-=<>()[].,;:/|!'?":
             out.append(ch)
             i += 1
-    return "".join(out)
+        else:
+            return None
+    return " ".join("".join(out).split()) or None
 
 
 _CITATION = re.compile(r"【(\d{1,4})(?:[:：]\d{1,4})?†[^【】\n]{0,200}】")
@@ -214,16 +226,21 @@ _TRACKING_KEYS = frozenset(
 )
 _SENSITIVE_KEY = re.compile(
     r"^(?:x-amz-|x-goog-|x-ms-|x-cos-|x-oss-)|sig|token|key|auth|secret|hmac|hash|expires|"
-    r"policy|credential|password|session|nonce|^code$|^state$|^jwt$",
+    r"policy|credential|password|session|nonce|^(?:code|state|jwt|sid|se|sp|sv|sr|st|skoid|ske)$",
     re.IGNORECASE,
 )
-_QUERY_PART = re.compile(r"([A-Za-z0-9._~\[\]-]+)(?:=[^&;=#\s]*)?")
+_QUERY_PART = re.compile(r"([A-Za-z0-9._\[\]-]+)(?:=[^&;=#\s]*)?")
 
 
 def strip_tracking(url: str) -> str:
     """Remove known utm_* keys; preserve the URL whenever the query is uncertain."""
     match = re.fullmatch(r"(https?://[^?#]*)\?([^#]*)(#.*)?", url, re.IGNORECASE)
-    if len(url) > 4096 or not match or not match[2]:
+    if (
+        len(url) > 4096
+        or not match
+        or not match[2]
+        or re.search(r"%(?![0-9A-Fa-f]{2})", url)
+    ):
         return url
     base, query, fragment = match[1], match[2], match[3] or ""
     parts = query.split("&")

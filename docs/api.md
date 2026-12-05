@@ -49,7 +49,9 @@ For Markdown pasted from an AI assistant, enable the draft profile explicitly. E
 | --- | --- | --- |
 | `convert(markdown, "whatsapp", { aiDraft: true })` | `convert(markdown, "whatsapp", ai_draft=True)` | `mdto.ConvertWith(markdown, mdto.WhatsApp, mdto.Options{AIDraft: true})` |
 
-The profile preserves multiplication in digit expressions and represents simple delimited formulas as Unicode text. Unknown expressions retain their original delimiters and notation. Code blocks and code spans keep the literal source. Numbered source markers use square brackets. Common campaign parameters are removed from unsigned HTTP links while functional parameters and fragments are retained. For byte-exact links, use the standard conversion profile.
+The profile preserves digit multiplication and renders simple delimited formulas such as `$x^2$` and `\(x \to y\)` as Unicode. It recognizes short variables, common math functions, supported symbols and simple superscripts or subscripts. Expressions containing prose, unrecognized notation or more than 1,024 UTF-8 bytes keep their source notation. Code blocks and code spans keep the literal source. Numbered source markers use square brackets.
+
+Recognized campaign parameters are removed from ordinary HTTP links. The converter keeps the complete query when it contains a signature-like key, a credential-like key or an ambiguous encoding. Other parameters retain their order and original encoding. Use the standard conversion profile when every URL must remain byte-exact.
 
 Use `tableMode` (`table_mode` in Python, `TableMode` in Go) to choose `auto`, `cards` or `code`. The default chooses the destination format, including native HTML tables for email. Cards associate each value with its column label. Code renders the header and data rows line by line. An AI draft or an explicitly selected layout reports `hasTable` (`has_table`, `HasTable`) for parsed tables, so interfaces can offer the switch after conversion. A malformed pipe-separated paragraph remains ordinary Markdown text.
 

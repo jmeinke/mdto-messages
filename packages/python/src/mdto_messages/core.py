@@ -417,7 +417,11 @@ class _Renderer:
                 nodes.extend(text_nodes(line))
             return Fragment(text, [_Node("p", nodes)])
         self.saw_table = True
+        marker = self.marker
+        if self.table_mode == "code":
+            self.marker = None
         rows = [[self.visit(cell, depth + 3) for cell in row.children] for row in trs]
+        self.marker = marker
         header = rows[0]
         if sum(len(c.text) for c in header) * max(1, len(rows) - 1) > self.budget:
             raise ConversionError("LIMIT", "Table labels exceed the output budget.")
@@ -498,7 +502,9 @@ class _Renderer:
     def render_table_code(self, rows: list[list[Fragment]]) -> Fragment:
         self.warn("TABLE_AS_ROWS")
         text = "\n".join(
-            " | ".join(cell.text.replace("|", "\\|") or "—" for cell in row)
+            " | ".join(
+                cell.text.replace("|", "\\|").replace("\n", " ") or "—" for cell in row
+            )
             for row in rows
         )
         if self.rich:

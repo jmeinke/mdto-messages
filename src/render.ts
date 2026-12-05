@@ -52,7 +52,7 @@ class Renderer {
   readonly rich: boolean;
   readonly mobileChat: boolean;
   readonly doubled: boolean;
-  readonly markers: boolean;
+  markers: boolean;
   readonly bold: string;
   readonly compact: boolean;
   private nodes = 0;
@@ -424,10 +424,13 @@ class Renderer {
     this.sawTable = true;
     const native = mode === "auto" && this.rich && this.target !== "slack";
     if (!native) this.warn("TABLE_AS_ROWS");
-    const header = t.header.map((cell) => this.render(cell.tokens, depth + 1));
-    const rows = t.rows.map((row) =>
-      row.map((cell) => this.render(cell.tokens, depth + 1)),
-    );
+    const markers = this.markers;
+    if (mode === "code") this.markers = false;
+    const renderRow = (cells: Tokens.TableCell[]) =>
+      cells.map((cell) => this.render(cell.tokens, depth + 1));
+    const header = renderRow(t.header);
+    const rows = t.rows.map(renderRow);
+    this.markers = markers;
     const repeatedLabels =
       header.reduce((n, cell) => n + cell.text.length, 0) *
       Math.max(rows.length, 1);
@@ -437,7 +440,7 @@ class Renderer {
     if (mode === "code") {
       const lines = [header, ...rows]
         .map((row) =>
-          row.map((cell) => value(cell).replace(/\r?\n/g, " ")).join(" | "),
+          row.map((cell) => value(cell).replace(/\|/g, "\\|").replace(/\r?\n/g, " ")).join(" | "),
         )
         .join("\n");
       return this.codeTable(lines);
@@ -485,7 +488,7 @@ class Renderer {
       right: "cellRight",
     };
     const cellStyle = (i: number): StyleName =>
-      alignStyle[t.align[i] ?? ""] ?? "cell";
+      alignStyle[t.align[i] ?? ""] ?? "cellLeft";
     const tr = (cells: Fragment[], tag: string) =>
       wrap(
         "tr",

@@ -336,12 +336,35 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 			s = card(lines)
 		}
 	}
+	if mode == TableCards && r.rich {
+		bodyRows := rows[1:]
+		if len(bodyRows) == 0 {
+			bodyRows = [][]fragment{make([]fragment, len(head))}
+		}
+		var paragraphs []fragment
+		for _, row := range bodyRows {
+			var fields []fragment
+			for i, value := range row {
+				if i > 0 {
+					fields = append(fields, wrap("br", literal("")))
+				}
+				if value.text == "" {
+					value = literal("—")
+				}
+				fields = append(fields, literal(columnLabel(i)+": "), value)
+			}
+			paragraphs = append(paragraphs, wrap("p", join(fields, "")))
+		}
+		out := join(paragraphs, "")
+		out.text = s
+		return out, r.warn("TABLE_AS_ROWS")
+	}
 	if styled && r.rich {
 		table := element(&documentNode{Kind: "table", Style: emailTableStyle}, join([]fragment{wrap("thead", join(header, "")), wrap("tbody", join(body, ""))}, ""))
 		table.text = s
 		return table, nil
 	}
-	if !r.rich || r.target == "slack" || mode == TableCards {
+	if !r.rich || r.target == "slack" {
 		var lines []fragment
 		for i, line := range strings.Split(s, "\n") {
 			if i > 0 {

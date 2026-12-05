@@ -10,7 +10,6 @@ export interface DocumentNode {
 // Inline styles for email tables. Only these constants can reach the output.
 const styles = {
   table: "border-collapse:collapse",
-  cell: "border:1px solid #d0d7de;padding:6px 10px",
   cellLeft: "border:1px solid #d0d7de;padding:6px 10px;text-align:left",
   cellCenter: "border:1px solid #d0d7de;padding:6px 10px;text-align:center",
   cellRight: "border:1px solid #d0d7de;padding:6px 10px;text-align:right",

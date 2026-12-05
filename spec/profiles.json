@@ -556,5 +556,36 @@
     "text": "[term] and x",
     "html": null,
     "warnings": []
+  },
+  {
+    "name": "AI draft code cells keep formatted text readable",
+    "input": "| Key | Label |\n|--|--|\n| **bold** | [doc](https://example.net/) |",
+    "target": "whatsapp",
+    "options": {
+      "aiDraft": true,
+      "tableMode": "code"
+    },
+    "hasTable": true,
+    "text": "```\nKey | Label\nbold | doc: https://example.net/\n```",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT",
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "AI draft email cards retain formatting and clickable destinations",
+    "input": "| Key | Label |\n|--|--|\n| **bold** | [doc](https://example.net/) |",
+    "target": "email",
+    "options": {
+      "aiDraft": true,
+      "tableMode": "cards"
+    },
+    "hasTable": true,
+    "text": "Key: bold\nLabel: doc (https://example.net/)",
+    "html": "<p>Key: <strong>bold</strong><br>Label: <a href=\"https://example.net/\">doc</a></p>",
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
   }
 ]

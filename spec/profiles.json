@@ -1,5 +1,42 @@
 [
   {
+    "name": "WhatsApp skips the bullet only after rendering a checkbox",
+    "input": "- [x]\n- [x]foo\n- [x]  \n  second\n- ☑ authored symbol\n- [ ] actual task",
+    "target": "whatsapp",
+    "options": {
+      "aiDraft": true
+    },
+    "text": "- [x]\n- [x]foo\n- [x]\n  second\n- ☑ authored symbol\n☐ actual task",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "WhatsApp row title text may contain escapes and entities",
+    "input": "| Type | B |\n|---|---|\n| **R&amp;D** | Y |\n| **A\\!B** | Z |",
+    "target": "whatsapp",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": true,
+    "text": "*R&D*\nB: Y\n\n*A!B*\nB: Z",
+    "html": null,
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "AI draft retains ambiguous mixed numbers and unsupported fractions",
+    "input": "$2\\frac{1}{2}$; $12 \\frac{3}{4}$; $5\\,\\frac{1}{3}$; $\\frac{a+b}{c}$; $\\frac{1}{2}$; $2 \\times \\frac{1}{2}$.",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$2\\frac{1}{2}$; $12 \\frac{3}{4}$; $5\\,\\frac{1}{3}$; $\\frac{a+b}{c}$; (1/2); 2 × (1/2).",
+    "html": null,
+    "warnings": []
+  },
+  {
     "name": "WhatsApp card first-column units and link labels stay visible",
     "input": "| Elapsed (h) | Room |\n|---|---|\n| **Two** | Hall |\n\n| [Details](https://example.org) | Room |\n|---|---|\n| **North** | Hall |",
     "target": "whatsapp",

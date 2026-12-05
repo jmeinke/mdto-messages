@@ -57,6 +57,8 @@ export function convertMath(body: string): string | undefined {
         // Only atomic operands. Parentheses preserve precedence in x/(a/b) and (a/b)².
         const args = /^\{([A-Za-z]|[0-9]+)\}\{([A-Za-z]|[0-9]+)\}/.exec(body.slice(i));
         if (!args) return undefined;
+        // A whole number followed by a numeric fraction may be a mixed number.
+        if (/[0-9]/.test(args[1]) && /[0-9]/.test(args[2]) && /[0-9]\s*$/u.test(out)) return undefined;
         out += `(${args[1]}/${args[2]})`;
         i += args[0].length;
       } else if (command[1] === "xrightarrow") {

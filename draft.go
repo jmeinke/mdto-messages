@@ -247,6 +247,11 @@ func convertMath(body string, dollar bool) (string, bool) {
 				if args == nil {
 					return "", false
 				}
+				// A whole number followed by a numeric fraction may be a mixed number.
+				prefix := strings.TrimSpace(b.String())
+				if isDigit(args[1][0]) && isDigit(args[2][0]) && len(prefix) > 0 && isDigit(prefix[len(prefix)-1]) {
+					return "", false
+				}
 				// The two atomic arguments are ASCII. Group the ratio to preserve precedence.
 				b.WriteString("(" + args[1] + "/" + args[2] + ")")
 				i = j + len(args[0])

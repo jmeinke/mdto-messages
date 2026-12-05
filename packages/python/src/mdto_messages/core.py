@@ -107,6 +107,7 @@ class Fragment:
     starts_with_web_url: bool = False
     # A link rendered as "label (url)" in a plain text target.
     parenthesized_link: bool = False
+    rendered_task: bool = False
 
     @property
     def html_units(self) -> int:
@@ -847,12 +848,13 @@ class _Renderer:
         lines = []
         for i, child in enumerate(children):
             prefix = f"{number(i)}. " if ordered else "- "
-            if not ordered and self.ai_draft and self.target == "whatsapp":
-                item = n.children[i]
-                if item.children and item.children[0].type == "paragraph":
-                    inline = item.children[0].children[0]
-                    if re.match(r"^\[([ xX])\][ \t]+", inline.content):
-                        prefix = ""
+            if (
+                not ordered
+                and self.ai_draft
+                and self.target == "whatsapp"
+                and child.rendered_task
+            ):
+                prefix = ""
             lines.append(prefix + child.text.replace("\n", "\n  "))
         tag = "ol" if ordered else "ul"
         return Fragment(
@@ -867,6 +869,7 @@ class _Renderer:
             (("\n\n" if child.type == "paragraph" else "\n") if i else "") + part.text
             for i, (child, part) in enumerate(zip(n.children, children))
         )
+        rendered_task = False
         if n.children and n.children[0].type == "paragraph":
             inline = n.children[0].children[0]
             task = re.match(r"^\[([ xX])\][ \t]+", inline.content)
@@ -884,7 +887,8 @@ class _Renderer:
                 ):
                     first[0].text = mark + first[0].text[task.end() :]
                     text = mark + text[task.end() :]
-        return Fragment(text, [_Node("li", content)])
+                    rendered_task = True
+        return Fragment(text, [_Node("li", content)], rendered_task=rendered_task)
 
     @staticmethod
     def flatten_link_parentheses(

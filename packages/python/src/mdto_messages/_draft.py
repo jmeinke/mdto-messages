@@ -171,6 +171,13 @@ def convert_math(inner: str) -> str | None:
                 )
                 if not args:
                     return None
+                # A whole number followed by a numeric fraction may be a mixed number.
+                if (
+                    args[1].isdigit()
+                    and args[2].isdigit()
+                    and re.search(r"[0-9]\s*\Z", "".join(out))
+                ):
+                    return None
                 out.append(f"({args[1]}/{args[2]})")
                 i += len(command[0]) + len(args[0])
             elif command and command[1] == "xrightarrow":

@@ -11,6 +11,7 @@ import (
 // A fragment holds the target's text and the semantic nodes from which rich
 // output is serialized. htmlUnits tracks the existing escaped-output budget.
 type fragment struct {
+	renderedTask  bool // only set on a rendered task list item
 	text          string
 	nodes         []*documentNode
 	htmlUnits     int

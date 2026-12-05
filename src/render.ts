@@ -438,10 +438,10 @@ class Renderer {
     const dash = this.mobileChat || enhanced;
     const value = (cell: Fragment) => (dash && !cell.text ? "—" : cell.text);
     if (mode === "code") {
+      const codeCell = (cell: Fragment) =>
+        value(cell).replace(/[\\|]/g, "\\$&").replace(/\r?\n/g, " ");
       const lines = [header, ...rows]
-        .map((row) =>
-          row.map((cell) => value(cell).replace(/\|/g, "\\|").replace(/\r?\n/g, " ")).join(" | "),
-        )
+        .map((row) => row.map(codeCell).join(" | "))
         .join("\n");
       return this.codeTable(lines);
     }

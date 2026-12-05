@@ -381,7 +381,7 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 
 // codeTable renders pipe-separated rows as one code block without padding.
 func (r *renderer) codeTable(rows [][]fragment) (fragment, error) {
-	cell := strings.NewReplacer("|", `\|`, "\n", " ")
+	cell := strings.NewReplacer(`\`, `\\`, "|", `\|`, "\n", " ")
 	lines := make([]string, 0, len(rows))
 	for _, row := range rows {
 		values := make([]string, 0, len(row))

@@ -503,7 +503,9 @@ class _Renderer:
         self.warn("TABLE_AS_ROWS")
         text = "\n".join(
             " | ".join(
-                cell.text.replace("|", "\\|").replace("\n", " ") or "—" for cell in row
+                cell.text.replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ")
+                or "—"
+                for cell in row
             )
             for row in rows
         )

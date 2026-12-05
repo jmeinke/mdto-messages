@@ -587,5 +587,20 @@
     "warnings": [
       "TABLE_AS_ROWS"
     ]
+  },
+  {
+    "name": "AI draft code table distinguishes literal backslashes and column delimiters",
+    "input": "| A | B |\n|--|--|\n| `a\\b` | c\\|d |",
+    "target": "email",
+    "options": {
+      "aiDraft": true,
+      "tableMode": "code"
+    },
+    "hasTable": true,
+    "text": "A | B\na\\\\b | c\\|d",
+    "html": "<pre><code>A | B\na\\\\b | c\\|d</code></pre>",
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
   }
 ]

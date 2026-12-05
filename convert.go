@@ -1,6 +1,7 @@
 package mdto
 
 import (
+	"bytes"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -285,8 +286,11 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 		}
 		return label
 	}
+	stacked := enhanced && !r.rich
+	namedRows := stacked && len(head) > 1 && len(head[0].nodes) == 1 && head[0].nodes[0].Kind == "text" &&
+		strings.IndexFunc(head[0].text, func(c rune) bool { return !unicode.IsLetter(c) && c != ' ' }) == -1
 	card := func(lines []string) string {
-		if r.mobileChat() {
+		if r.mobileChat() && !stacked {
 			return "- " + strings.Join(lines, " · ")
 		}
 		return strings.Join(lines, "\n")
@@ -318,11 +322,18 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 			header = append(header, tr)
 		} else {
 			body = append(body, tr)
+			if namedRows && len(row[0].nodes) == 1 {
+				first := row[0].nodes[0]
+				if first.Kind == "strong" && len(first.Children) == 1 && first.Children[0].Kind == "text" &&
+					strings.IndexFunc(*first.Children[0].Text, unicode.IsLetter) >= 0 {
+					lines[0] = row[0].text
+				}
+			}
 			cards = append(cards, card(lines))
 		}
 	}
 	separator := "\n\n"
-	if r.mobileChat() {
+	if r.mobileChat() && !stacked {
 		separator = "\n"
 	}
 	s := strings.Join(cards, separator)
@@ -572,7 +583,7 @@ func (r *renderer) renderContainer(n ast.Node, depth int) (fragment, error) {
 				numbers = append(numbers, number)
 			}
 		}
-		return renderList(t, parts, numbers), nil
+		return renderList(t, parts, numbers, r.opts.AIDraft && !r.rich), nil
 	case *ast.Blockquote:
 		p := wrap("blockquote", join(parts, sep))
 		if !r.rich {
@@ -687,12 +698,16 @@ func renderItem(item *ast.ListItem, parts []fragment) fragment {
 		}
 		i++
 	}
-	return wrap("li", join(parts, ""))
+	out := wrap("li", join(parts, ""))
+	if block := item.FirstChild(); block != nil {
+		_, out.renderedTask = block.FirstChild().(*ext.TaskCheckBox)
+	}
+	return out
 }
 
 // renderList numbers items consecutively unless numbers lists the authored
 // number of each item.
-func renderList(list *ast.List, parts []fragment, numbers []int) fragment {
+func renderList(list *ast.List, parts []fragment, numbers []int, taskMarkers bool) fragment {
 	node := &documentNode{Kind: "ul"}
 	if list.IsOrdered() {
 		start := list.Start
@@ -707,10 +722,25 @@ func renderList(list *ast.List, parts []fragment, numbers []int) fragment {
 				number = numbers[i]
 			}
 			prefix = strconv.Itoa(number) + ". "
+		} else if taskMarkers && parts[i].renderedTask {
+			prefix = ""
 		}
 		parts[i].text = prefix + strings.ReplaceAll(parts[i].text, "\n", "\n  ")
 	}
 	return element(node, join(parts, "\n"))
+}
+
+// Goldmark accepts empty tasks and "[x]word". Keep these literal in text-only
+// drafts, as the other parsers do. Delegate valid items to the native parser.
+type draftTaskParser struct{ gmparser.InlineParser }
+
+func (p draftTaskParser) Parse(parent ast.Node, reader gmtext.Reader, ctx gmparser.Context) ast.Node {
+	line, _ := reader.PeekLine()
+	if len(line) < 5 || line[2] != ']' || line[3] != ' ' && line[3] != '\t' ||
+		len(bytes.Trim(line[4:], " \t\r\n")) == 0 {
+		return nil
+	}
+	return p.InlineParser.Parse(parent, reader, ctx)
 }
 
 // Give unused source notes a number before Goldmark prunes its footnote list.
@@ -772,7 +802,13 @@ func renderDocument(markdown string, target Target, options Options) (fragment, 
 			gmparser.WithInlineParsers(util.Prioritized(mathParser{}, 50)),
 			gmparser.WithASTTransformers(util.Prioritized(aiDraftTransformer{}, 999)))
 	}
-	parser := goldmark.New(goldmark.WithExtensions(extension.Table, extension.Strikethrough, extension.TaskList, extension.Footnote), goldmark.WithParserOptions(parserOptions...))
+	extensions := []goldmark.Extender{extension.Table, extension.Strikethrough, extension.Footnote}
+	if opts.AIDraft && !r.rich {
+		parserOptions = append(parserOptions, gmparser.WithInlineParsers(util.Prioritized(draftTaskParser{extension.NewTaskCheckBoxParser()}, 0)))
+	} else {
+		extensions = append(extensions, extension.TaskList)
+	}
+	parser := goldmark.New(goldmark.WithExtensions(extensions...), goldmark.WithParserOptions(parserOptions...))
 	tree := parser.Parser().Parse(gmtext.NewReader(r.source))
 	value, err := r.visit(tree, 0)
 	if err != nil {

@@ -35,6 +35,8 @@ _COMMANDS = {
     "geq": "≥",
     "ne": "≠",
     "neq": "≠",
+    "lfloor": "⌊",
+    "rfloor": "⌋",
     "infty": "∞",
     "ldots": "…",
     "cdots": "⋯",
@@ -161,7 +163,32 @@ def convert_math(inner: str) -> str | None:
         ch = s[i]
         if ch == "\\":
             command = re.match(r"\\([A-Za-z]+)", s[i:])
-            if command and command[1] in _COMMANDS:
+            if command and command[1] == "frac":
+                # Atomic operands and explicit grouping preserve precedence.
+                args = re.match(
+                    r"\{([A-Za-z]|[0-9]+)\}\{([A-Za-z]|[0-9]+)\}",
+                    s[i + len(command[0]) :],
+                )
+                if not args:
+                    return None
+                # A whole number followed by a numeric fraction may be a mixed number.
+                if (
+                    args[1].isdigit()
+                    and args[2].isdigit()
+                    and re.search(r"[0-9]\s*\Z", "".join(out))
+                ):
+                    return None
+                out.append(f"({args[1]}/{args[2]})")
+                i += len(command[0]) + len(args[0])
+            elif command and command[1] == "xrightarrow":
+                arg = re.match(r"\{([^{}]+)\}", s[i + len(command[0]) :])
+                # Flat labels cannot recurse into another braced command.
+                label = convert_math(arg[1]) if arg else None
+                if not arg or not label:
+                    return None
+                out.append(f"—[{label}]→")
+                i += len(command[0]) + len(arg[0])
+            elif command and command[1] in _COMMANDS:
                 out.append(_COMMANDS[command[1]])
                 i += len(command[0])
             elif i + 1 < len(s) and s[i + 1] in "%,;: ":
@@ -169,6 +196,14 @@ def convert_math(inner: str) -> str | None:
                 i += 2
             else:
                 return None
+        elif (
+            s.startswith("{,}", i)
+            and 0 < i < len(s) - 3
+            and s[i - 1] in "0123456789"
+            and s[i + 3] in "0123456789"
+        ):
+            out.append(",")
+            i += 3
         elif ch in "^_":
             table = _SUPERSCRIPT if ch == "^" else _SUBSCRIPT
             script = re.match(r"[\^_](?:\{([^{}]*)\}|(.))", s[i:], re.DOTALL)
@@ -193,7 +228,7 @@ def convert_math(inner: str) -> str | None:
             i += 1
         else:
             return None
-    return " ".join("".join(out).split()) or None
+    return " ".join("".join(out).split()).replace("⌊ ", "⌊").replace(" ⌋", "⌋") or None
 
 
 _CITATION = re.compile(r"【(\d{1,4})(?:[:：]\d{1,4})?†[^【】\n]{0,200}】")

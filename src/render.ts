@@ -315,7 +315,8 @@ class Renderer {
           const number = this.draft
             ? (listNumber(item.raw) ?? start + i)
             : start + i;
-          const prefix = t.ordered ? number + ". " : "- ";
+          const task = !this.rich && this.draft && item.task;
+          const prefix = t.ordered ? number + ". " : task ? "" : "- ";
           return { ...value, text: prefix + value.text.replace(/\n/g, "\n  ") };
         });
         const list = join(items, "\n");
@@ -450,12 +451,27 @@ class Renderer {
     // A header-only table still reads as one labeled row in drafts.
     const fieldRows =
       rows.length || !enhanced ? rows : [header.map(() => literal(""))];
+    const stacked = enhanced && !this.rich;
+    const headerName = header[0]?.nodes;
+    const namedRows = stacked && header.length > 1 && headerName.length === 1 &&
+      headerName[0].kind === "text" && /^[\p{L} ]+$/u.test(headerName[0].text!);
     const cards = fieldRows.map((row) => {
       const fields = row.map((cell, i) => label(i) + separator(i) + value(cell));
+      if (stacked) {
+        const first = row[0];
+        const strong = first.nodes[0];
+        const name = strong?.children[0];
+        // Promote a fully bold row name only under a plain heading with no units or links.
+        if (namedRows && first.nodes.length === 1 && strong.kind === "strong" &&
+            strong.children.length === 1 && name.kind === "text" && /\p{L}/u.test(name.text!)) {
+          fields[0] = first.text;
+        }
+        return fields.join("\n");
+      }
       return this.mobileChat ? "- " + fields.join(" · ") : fields.join("\n");
     });
     const text = cards.length
-      ? cards.join(this.mobileChat ? "\n" : "\n\n")
+      ? cards.join(this.mobileChat && !stacked ? "\n" : "\n\n")
       : header.map((h) => h.text).join(" | ");
     if (mode === "cards" && this.rich) {
       const blocks = fieldRows.map((row) =>

@@ -45,8 +45,14 @@ test("simple math becomes Unicode and unknown math stays verbatim", () => {
   assert.equal(draft("Limit \\(n \\to \\infty\\)").text, "Limit n → ∞");
   assert.equal(draft("Total $$\\pi \\approx 3.14$$").text, "Total π ≈ 3.14");
   assert.equal(draft("\\[E = mc^2\\]").text, "E = mc²");
+  assert.equal(draft(String.raw`\(e \approx 2{,}71828\)`).text, "e ≈ 2,71828");
+  assert.equal(draft(String.raw`$\lfloor n/e \rfloor$`).text, "⌊n/e⌋");
+  assert.equal(draft(String.raw`$x/\frac{1}{20}^2$`).text, "x/(1/20)²");
+  assert.equal(draft(String.raw`$\xrightarrow{n \to \infty}$`).text, "—[n → ∞]→");
   for (const source of [
-    "$\\frac{a}{b}$",
+    "$\\frac{a+b}{c}$",
+    "$\\xrightarrow{\\sqrt{x}}$",
+    "$2{,}x$",
     "\\(\\sqrt{2}\\)",
     "$x^{ab}$",
     "\\[x^\\alpha\\]",

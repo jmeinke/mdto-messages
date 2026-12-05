@@ -22,7 +22,7 @@ const COMMANDS: Record<string, string> = {
   to: "→", rightarrow: "→", leftarrow: "←", Rightarrow: "⇒",
   leftrightarrow: "↔", approx: "≈", times: "×", cdot: "·", pm: "±",
   mp: "∓", le: "≤", leq: "≤", ge: "≥", geq: "≥", ne: "≠", neq: "≠",
-  infty: "∞", ldots: "…", cdots: "⋯", sum: "∑", partial: "∂", in: "∈",
+  lfloor: "⌊", rfloor: "⌋", infty: "∞", ldots: "…", cdots: "⋯", sum: "∑", partial: "∂", in: "∈",
   alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε",
   theta: "θ", lambda: "λ", mu: "μ", pi: "π", sigma: "σ", tau: "τ",
   phi: "φ", omega: "ω", Delta: "Δ", Sigma: "Σ", Omega: "Ω",
@@ -51,9 +51,33 @@ export function convertMath(body: string): string | undefined {
       const command = /^\\([A-Za-z]{1,24})(?![A-Za-z])/.exec(
         body.slice(i, i + 26),
       );
-      if (!command || !Object.hasOwn(COMMANDS, command[1])) return undefined;
-      out += COMMANDS[command[1]];
+      if (!command) return undefined;
       i += command[0].length;
+      if (command[1] === "frac") {
+        // Only atomic operands. Parentheses preserve precedence in x/(a/b) and (a/b)².
+        const args = /^\{([A-Za-z]|[0-9]+)\}\{([A-Za-z]|[0-9]+)\}/.exec(body.slice(i));
+        if (!args) return undefined;
+        // A whole number followed by a numeric fraction may be a mixed number.
+        if (/[0-9]/.test(args[1]) && /[0-9]/.test(args[2]) && /[0-9]\s*$/u.test(out)) return undefined;
+        out += `(${args[1]}/${args[2]})`;
+        i += args[0].length;
+      } else if (command[1] === "xrightarrow") {
+        // A flat label cannot contain another braced command, bounding recursion.
+        const arg = /^\{([^{}]+)\}/.exec(body.slice(i));
+        const label = arg && convertMath(arg[1]);
+        if (!label) return undefined;
+        out += `—[${label}]→`;
+        i += arg[0].length;
+      } else {
+        if (!Object.hasOwn(COMMANDS, command[1])) return undefined;
+        out += COMMANDS[command[1]];
+      }
+      continue;
+    }
+    if (c === "{" && body.startsWith("{,}", i) && i > 0
+      && /[0-9]/.test(body[i - 1]) && /[0-9]/.test(body[i + 3] ?? "")) {
+      out += ",";
+      i += 3;
       continue;
     }
     if (c === "^" || c === "_") {
@@ -89,7 +113,7 @@ export function convertMath(body: string): string | undefined {
     i += c.length;
   }
   out = out.trim().replace(/\s+/gu, " ");
-  return out || undefined;
+  return out.replaceAll("⌊ ", "⌊").replaceAll(" ⌋", "⌋") || undefined;
 }
 
 interface MathMatch {

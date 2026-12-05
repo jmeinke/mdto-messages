@@ -6,6 +6,10 @@ For `**Ship** today`, the draft contains `*Ship* today`.
 
 [Try the WhatsApp draft in your browser](https://mdtochat.com/whatsapp).
 
+## Long drafts with links
+
+WhatsApp controls the width of the message bubble. On Android a link preview can leave less room for the text. If a long draft wraps too early, dismiss the preview in the composer before sending, or send the source link in a separate message. To disable previews for all outgoing messages, see [WhatsApp’s link preview settings](https://faq.whatsapp.com/445453537819972/).
+
 ## TypeScript
 
 ```ts

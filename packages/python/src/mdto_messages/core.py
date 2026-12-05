@@ -107,6 +107,7 @@ class Fragment:
     starts_with_web_url: bool = False
     # A link rendered as "label (url)" in a plain text target.
     parenthesized_link: bool = False
+    rendered_task: bool = False
 
     @property
     def html_units(self) -> int:
@@ -433,6 +434,14 @@ class _Renderer:
         if enhanced and not body_rows:
             # A header-only table becomes one labeled row of empty fields.
             body_rows = [[_literal("") for _ in header]]
+        stacked = enhanced and not self.rich
+        named_rows = (
+            stacked
+            and len(header) > 1
+            and len(header[0].nodes) == 1
+            and header[0].nodes[0].kind == "text"
+            and all(c.isalpha() or c == " " for c in header[0].text)
+        )
         cards = []
         card_nodes = []
         for row in body_rows:
@@ -449,11 +458,22 @@ class _Renderer:
                     nodes.append(_Node("br"))
                 nodes.extend(text_nodes(label + ": "))
                 nodes.extend(text_nodes("—") if empty else c.nodes)
+            if named_rows and len(row[0].nodes) == 1:
+                first = row[0].nodes[0]
+                if (
+                    first.kind == "strong"
+                    and len(first.children) == 1
+                    and first.children[0].kind == "text"
+                    and any(c.isalpha() for c in first.children[0].text)
+                ):
+                    fields[0] = row[0].text
             cards.append(
-                "- " + " · ".join(fields) if self.mobile_chat else "\n".join(fields)
+                "- " + " · ".join(fields)
+                if self.mobile_chat and not stacked
+                else "\n".join(fields)
             )
             card_nodes.append(_Node("p", nodes))
-        separator = "\n" if self.mobile_chat else "\n\n"
+        separator = "\n" if self.mobile_chat and not stacked else "\n\n"
         text = separator.join(cards) if cards else " | ".join(c.text for c in header)
         if self.table_mode == "cards" and self.rich:
             self.warn("TABLE_AS_ROWS")
@@ -825,10 +845,12 @@ class _Renderer:
                 return int(info)
             return start + i
 
-        lines = [
-            (f"{number(i)}. " if ordered else "- ") + c.text.replace("\n", "\n  ")
-            for i, c in enumerate(children)
-        ]
+        lines = []
+        for i, child in enumerate(children):
+            prefix = f"{number(i)}. " if ordered else "- "
+            if not ordered and self.ai_draft and not self.rich and child.rendered_task:
+                prefix = ""
+            lines.append(prefix + child.text.replace("\n", "\n  "))
         tag = "ol" if ordered else "ul"
         return Fragment(
             "\n".join(lines), [_Node(tag, content, start=start if ordered else None)]
@@ -842,6 +864,7 @@ class _Renderer:
             (("\n\n" if child.type == "paragraph" else "\n") if i else "") + part.text
             for i, (child, part) in enumerate(zip(n.children, children))
         )
+        rendered_task = False
         if n.children and n.children[0].type == "paragraph":
             inline = n.children[0].children[0]
             task = re.match(r"^\[([ xX])\][ \t]+", inline.content)
@@ -859,7 +882,8 @@ class _Renderer:
                 ):
                     first[0].text = mark + first[0].text[task.end() :]
                     text = mark + text[task.end() :]
-        return Fragment(text, [_Node("li", content)])
+                    rendered_task = True
+        return Fragment(text, [_Node("li", content)], rendered_task=rendered_task)
 
     @staticmethod
     def flatten_link_parentheses(

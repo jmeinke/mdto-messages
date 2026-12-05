@@ -5,6 +5,7 @@ export {
   type DiagnosticCode,
   type Options,
   type Policy,
+  type TableMode,
   type Result,
   type ErrorCode,
 } from "./api.js";

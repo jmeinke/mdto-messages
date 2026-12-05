@@ -16,10 +16,25 @@ export const Target = {
 } as const;
 export type Target = (typeof Target)[keyof typeof Target];
 export type Policy = "readable" | "compact" | "strict";
+export type TableMode = "auto" | "cards" | "code";
 export interface Options {
   policy?: Policy;
   maxInputLength?: number;
+  /**
+   * Opt-in readability pass for AI-generated drafts (math, citations, code
+   * fences, tracking parameters, quotes and lists). Supported by `convert`
+   * only; `toMessages` rejects `true` with INVALID_INPUT. Default `false`.
+   */
+  aiDraft?: boolean;
+  /**
+   * Table rendering: `auto` (native destination, default), `cards` (labeled
+   * fields) or `code` (pipe-separated columns in a code block). Supported by
+   * `convert` only; `toMessages` rejects values other than `auto`.
+   */
+  tableMode?: TableMode;
 }
+const optionKeys = ["policy", "maxInputLength", "aiDraft", "tableMode"];
+const tableModes: readonly string[] = ["auto", "cards", "code"];
 export type DiagnosticCode = keyof typeof diagnostics;
 export interface Diagnostic {
   code: DiagnosticCode;
@@ -64,19 +79,29 @@ export interface Result {
   html?: string;
   format: "html" | "text" | "markers";
   diagnostics: Diagnostic[];
+  /** Present only when `aiDraft` or a non-`auto` `tableMode` was requested. */
+  hasTable?: boolean;
 }
 export function validate(markdown: string, options: Options): string {
   if (typeof markdown !== "string" || !options || typeof options !== "object")
     throw new ConversionError("INVALID_INPUT");
   if (
     Array.isArray(options) ||
-    Object.keys(options).some(
-      (key) => key !== "policy" && key !== "maxInputLength",
-    )
+    Object.keys(options).some((key) => !optionKeys.includes(key))
   )
     throw new ConversionError(
       "INVALID_INPUT",
-      "Supported conversion options are policy and maxInputLength.",
+      "Supported conversion options are policy, maxInputLength, aiDraft and tableMode.",
+    );
+  if (options.aiDraft !== undefined && typeof options.aiDraft !== "boolean")
+    throw new ConversionError("INVALID_INPUT", "aiDraft must be a boolean.");
+  if (
+    options.tableMode !== undefined &&
+    !tableModes.includes(options.tableMode as string)
+  )
+    throw new ConversionError(
+      "INVALID_INPUT",
+      "tableMode must be auto, cards or code.",
     );
   const limit =
     options.maxInputLength === undefined ? 32768 : options.maxInputLength;
@@ -108,4 +133,14 @@ export function validate(markdown: string, options: Options): string {
       "policy must be readable, compact or strict.",
     );
   return markdown.replace(/^\uFEFF/, "");
+}
+/** Body APIs build platform payloads from the default rendering only. */
+export function rejectDraftOptions(options: unknown): void {
+  if (!options || typeof options !== "object") return;
+  const { aiDraft, tableMode } = options as Options;
+  if (aiDraft === true || (tableMode !== undefined && tableMode !== "auto"))
+    throw new ConversionError(
+      "INVALID_INPUT",
+      "aiDraft and tableMode are supported by convert only, not by toMessages.",
+    );
 }

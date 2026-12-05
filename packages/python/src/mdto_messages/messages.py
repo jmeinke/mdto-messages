@@ -458,8 +458,19 @@ def to_messages(
     *,
     policy: Policy = "readable",
     max_input_length: int = 32768,
+    ai_draft: bool = False,
+    table_mode: str = "auto",
 ) -> Batch:
-    """Build the provider request bodies in delivery order without sending them."""
+    """Build the provider request bodies in delivery order without sending them.
+
+    Message bodies do not support the convert() opt-ins: a truthy ai_draft or a
+    table_mode other than "auto" raises INVALID_INPUT instead of being ignored.
+    """
+    if ai_draft is not False or table_mode != "auto":
+        raise ConversionError(
+            "INVALID_INPUT",
+            "to_messages does not support ai_draft or table_mode; use convert().",
+        )
     strict = policy == "strict"
     if target not in get_args(MessageTarget):
         raise _unknown_target(target, get_args(MessageTarget))

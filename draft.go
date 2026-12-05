@@ -158,6 +158,8 @@ var mathCommands = map[string]string{
 	"geq":            "≥",
 	"ne":             "≠",
 	"neq":            "≠",
+	"lfloor":         "⌊",
+	"rfloor":         "⌋",
 	"infty":          "∞",
 	"ldots":          "…",
 	"cdots":          "⋯",
@@ -181,6 +183,9 @@ var mathCommands = map[string]string{
 	"Sigma":          "Σ",
 	"Omega":          "Ω",
 }
+
+var fractionArgs = regexp.MustCompile(`^\{([A-Za-z]|[0-9]+)\}\{([A-Za-z]|[0-9]+)\}`)
+var arrowArg = regexp.MustCompile(`^\{([^{}]+)\}`)
 
 var onlyLetters = regexp.MustCompile(`^[A-Za-z]{2,}$`)
 
@@ -235,12 +240,41 @@ func convertMath(body string, dollar bool) (string, bool) {
 				}
 				return "", false
 			}
-			symbol, ok := mathCommands[string(rs[i+1:j])]
+			command := string(rs[i+1 : j])
+			switch command {
+			case "frac":
+				args := fractionArgs.FindStringSubmatch(string(rs[j:]))
+				if args == nil {
+					return "", false
+				}
+				// The two atomic arguments are ASCII. Group the ratio to preserve precedence.
+				b.WriteString("(" + args[1] + "/" + args[2] + ")")
+				i = j + len(args[0])
+				continue
+			case "xrightarrow":
+				arg := arrowArg.FindStringSubmatch(string(rs[j:]))
+				if arg == nil {
+					return "", false
+				}
+				// Flat labels cannot contain another braced command.
+				label, ok := convertMath(arg[1], false)
+				if !ok {
+					return "", false
+				}
+				b.WriteString("—[" + label + "]→")
+				i = j + utf8.RuneCountInString(arg[0])
+				continue
+			}
+			symbol, ok := mathCommands[command]
 			if !ok {
 				return "", false
 			}
 			b.WriteString(symbol)
 			i = j
+		case c == '{' && i > 0 && i+3 < len(rs) && rs[i+1] == ',' && rs[i+2] == '}' &&
+			rs[i-1] >= '0' && rs[i-1] <= '9' && rs[i+3] >= '0' && rs[i+3] <= '9':
+			b.WriteByte(',')
+			i += 3
 		case c == '^' || c == '_':
 			table := superscripts
 			if c == '_' {
@@ -300,6 +334,7 @@ func convertMath(body string, dollar bool) (string, bool) {
 		}
 	}
 	value := strings.Join(strings.Fields(b.String()), " ")
+	value = strings.ReplaceAll(strings.ReplaceAll(value, "⌊ ", "⌊"), " ⌋", "⌋")
 	return value, value != ""
 }
 

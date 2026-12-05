@@ -90,6 +90,10 @@ class HasTable(unittest.TestCase):
 class Math(unittest.TestCase):
     def test_simple_expressions(self):
         cases = {
+            r"\(e \approx 2{,}71828\)": "e ≈ 2,71828",
+            r"$\lfloor n/e \rfloor$": "⌊n/e⌋",
+            r"$x/\frac{1}{20}^2$": "x/(1/20)²",
+            r"$\xrightarrow{n \to \infty}$": "—[n → ∞]→",
             "$x^2$ and $x \\to y \\approx 2$": "x² and x → y ≈ 2",
             "\\(x_1 + x_{12}\\)": "x₁ + x₁₂",
             "\\[a^{10}\\]": "a¹⁰",
@@ -102,7 +106,9 @@ class Math(unittest.TestCase):
     def test_unknown_math_is_literal_with_delimiters(self):
         for source in (
             "$$\\int_0^1 x^2 \\, dx$$",
-            "$\\frac{1}{2}$",
+            r"$\frac{a+b}{c}$",
+            r"$\xrightarrow{\sqrt{x}}$",
+            "$2{,}x$",
             "$a^b$",
             "\\(x^{y}\\)",
             "\\[{a}\\]",
@@ -307,7 +313,7 @@ class Tables(unittest.TestCase):
     def test_cards_mode(self):
         cases = {
             "plaintext": "Item: Tea\nQty: 2\n\nItem: Scone\nQty: —",
-            "whatsapp": "- Item: Tea · Qty: 2\n- Item: Scone · Qty: —",
+            "whatsapp": "Item: Tea\nQty: 2\n\nItem: Scone\nQty: —",
         }
         for target, expected in cases.items():
             with self.subTest(target=target):

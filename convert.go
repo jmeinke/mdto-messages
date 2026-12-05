@@ -285,8 +285,11 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 		}
 		return label
 	}
+	stacked := enhanced && r.target == WhatsApp
+	namedRows := stacked && len(head) > 1 && len(head[0].nodes) == 1 && head[0].nodes[0].Kind == "text" &&
+		strings.IndexFunc(head[0].text, func(c rune) bool { return !unicode.IsLetter(c) && c != ' ' }) == -1
 	card := func(lines []string) string {
-		if r.mobileChat() {
+		if r.mobileChat() && !stacked {
 			return "- " + strings.Join(lines, " · ")
 		}
 		return strings.Join(lines, "\n")
@@ -318,11 +321,18 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 			header = append(header, tr)
 		} else {
 			body = append(body, tr)
+			if namedRows && len(row[0].nodes) == 1 {
+				first := row[0].nodes[0]
+				if first.Kind == "strong" && len(first.Children) == 1 && first.Children[0].Kind == "text" &&
+					strings.IndexFunc(*first.Children[0].Text, unicode.IsLetter) >= 0 {
+					lines[0] = row[0].text
+				}
+			}
 			cards = append(cards, card(lines))
 		}
 	}
 	separator := "\n\n"
-	if r.mobileChat() {
+	if r.mobileChat() && !stacked {
 		separator = "\n"
 	}
 	s := strings.Join(cards, separator)
@@ -572,7 +582,7 @@ func (r *renderer) renderContainer(n ast.Node, depth int) (fragment, error) {
 				numbers = append(numbers, number)
 			}
 		}
-		return renderList(t, parts, numbers), nil
+		return renderList(t, parts, numbers, r.opts.AIDraft && r.target == WhatsApp), nil
 	case *ast.Blockquote:
 		p := wrap("blockquote", join(parts, sep))
 		if !r.rich {
@@ -692,13 +702,14 @@ func renderItem(item *ast.ListItem, parts []fragment) fragment {
 
 // renderList numbers items consecutively unless numbers lists the authored
 // number of each item.
-func renderList(list *ast.List, parts []fragment, numbers []int) fragment {
+func renderList(list *ast.List, parts []fragment, numbers []int, taskMarkers bool) fragment {
 	node := &documentNode{Kind: "ul"}
 	if list.IsOrdered() {
 		start := list.Start
 		node.Kind = "ol"
 		node.Start = &start
 	}
+	item := list.FirstChild()
 	for i := range parts {
 		prefix := "- "
 		if list.IsOrdered() {
@@ -707,7 +718,12 @@ func renderList(list *ast.List, parts []fragment, numbers []int) fragment {
 				number = numbers[i]
 			}
 			prefix = strconv.Itoa(number) + ". "
+		} else if taskMarkers && item.FirstChild() != nil {
+			if _, ok := item.FirstChild().FirstChild().(*ext.TaskCheckBox); ok {
+				prefix = ""
+			}
 		}
+		item = item.NextSibling()
 		parts[i].text = prefix + strings.ReplaceAll(parts[i].text, "\n", "\n  ")
 	}
 	return element(node, join(parts, "\n"))

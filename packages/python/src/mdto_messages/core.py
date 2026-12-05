@@ -433,6 +433,14 @@ class _Renderer:
         if enhanced and not body_rows:
             # A header-only table becomes one labeled row of empty fields.
             body_rows = [[_literal("") for _ in header]]
+        stacked = enhanced and self.target == "whatsapp"
+        named_rows = (
+            stacked
+            and len(header) > 1
+            and len(header[0].nodes) == 1
+            and header[0].nodes[0].kind == "text"
+            and all(c.isalpha() or c == " " for c in header[0].text)
+        )
         cards = []
         card_nodes = []
         for row in body_rows:
@@ -449,11 +457,22 @@ class _Renderer:
                     nodes.append(_Node("br"))
                 nodes.extend(text_nodes(label + ": "))
                 nodes.extend(text_nodes("—") if empty else c.nodes)
+            if named_rows and len(row[0].nodes) == 1:
+                first = row[0].nodes[0]
+                if (
+                    first.kind == "strong"
+                    and len(first.children) == 1
+                    and first.children[0].kind == "text"
+                    and any(c.isalpha() for c in first.children[0].text)
+                ):
+                    fields[0] = row[0].text
             cards.append(
-                "- " + " · ".join(fields) if self.mobile_chat else "\n".join(fields)
+                "- " + " · ".join(fields)
+                if self.mobile_chat and not stacked
+                else "\n".join(fields)
             )
             card_nodes.append(_Node("p", nodes))
-        separator = "\n" if self.mobile_chat else "\n\n"
+        separator = "\n" if self.mobile_chat and not stacked else "\n\n"
         text = separator.join(cards) if cards else " | ".join(c.text for c in header)
         if self.table_mode == "cards" and self.rich:
             self.warn("TABLE_AS_ROWS")
@@ -825,10 +844,16 @@ class _Renderer:
                 return int(info)
             return start + i
 
-        lines = [
-            (f"{number(i)}. " if ordered else "- ") + c.text.replace("\n", "\n  ")
-            for i, c in enumerate(children)
-        ]
+        lines = []
+        for i, child in enumerate(children):
+            prefix = f"{number(i)}. " if ordered else "- "
+            if not ordered and self.ai_draft and self.target == "whatsapp":
+                item = n.children[i]
+                if item.children and item.children[0].type == "paragraph":
+                    inline = item.children[0].children[0]
+                    if re.match(r"^\[([ xX])\][ \t]+", inline.content):
+                        prefix = ""
+            lines.append(prefix + child.text.replace("\n", "\n  "))
         tag = "ol" if ordered else "ul"
         return Fragment(
             "\n".join(lines), [_Node(tag, content, start=start if ordered else None)]

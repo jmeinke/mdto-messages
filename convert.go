@@ -40,6 +40,8 @@ type renderer struct {
 	rich          bool
 	marker        string
 	warnings      []string
+	tables        *tableSource // opt-in only: source lines of table candidates
+	hasTable      bool
 }
 
 func (r *renderer) warn(code string) error {
@@ -173,11 +175,19 @@ func isHostnameLabel(label fragment, display string) bool {
 }
 
 func (r *renderer) link(label fragment, authored string) (fragment, error) {
+	if r.opts.AIDraft && allowedDestination(normalizeDestination(authored)) {
+		if cleaned := stripTracking(authored); cleaned != authored {
+			if label.text == authored && len(label.nodes) == 1 && label.nodes[0].Kind == "text" {
+				label = literal(cleaned)
+			}
+			authored = cleaned
+		}
+	}
 	href := normalizeDestination(authored)
 	if !allowedDestination(href) {
 		return label, r.warn("LINK_OMITTED")
 	}
-	if containsLink(label.nodes) {
+	if containsKind(label.nodes, "a") {
 		plain := literal(label.text)
 		label.nodes, label.htmlUnits = plain.nodes, plain.htmlUnits
 	}
@@ -197,6 +207,7 @@ func (r *renderer) link(label fragment, authored string) (fragment, error) {
 			label.text += ": " + display
 		} else {
 			label.text += " (" + display + ")"
+			label.displaySuffix = true
 		}
 	}
 	label.webLinkSuffix = ""
@@ -212,21 +223,41 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 	if n.ChildCount() > 257 {
 		return fragment{}, ErrLimit
 	}
+	enhanced := r.opts.enhanced()
+	if enhanced {
+		if malformedTable(n, r.source) {
+			if p, ok := r.verbatimTable(n); ok {
+				if r.marker != "" && strings.ContainsAny(p.text, "*_~`") {
+					return p, r.warn("AMBIGUOUS_MARKER")
+				}
+				return p, nil
+			}
+		}
+		r.hasTable = true
+	}
+	mode := r.opts.TableMode
+	marker := r.marker
+	if mode == TableCode {
+		r.marker = "" // Code cells hold plain text without chat markers.
+	}
 	rows := [][]fragment{}
 	for row := n.FirstChild(); row != nil; row = row.NextSibling() {
 		if row.ChildCount() > 32 {
+			r.marker = marker
 			return fragment{}, ErrLimit
 		}
 		cells := []fragment{}
 		for cell := row.FirstChild(); cell != nil; cell = cell.NextSibling() {
 			p, e := r.visit(cell, depth+2)
 			if e != nil {
+				r.marker = marker
 				return fragment{}, e
 			}
 			cells = append(cells, p)
 		}
 		rows = append(rows, cells)
 	}
+	r.marker = marker
 	if len(rows) == 0 {
 		return fragment{}, nil
 	}
@@ -240,6 +271,26 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 	if cost*(len(rows)-1) > r.budget {
 		return fragment{}, ErrLimit
 	}
+	if mode == TableCode {
+		return r.codeTable(rows)
+	}
+	styled := enhanced && r.target == Email && mode == TableAuto
+	columnLabel := func(j int) string {
+		label := "Column " + strconv.Itoa(j+1)
+		if j < len(labels) && labels[j] != "" {
+			label = labels[j]
+			if head[j].webLinkSuffix != "" {
+				label += " "
+			}
+		}
+		return label
+	}
+	card := func(lines []string) string {
+		if r.mobileChat() {
+			return "- " + strings.Join(lines, " · ")
+		}
+		return strings.Join(lines, "\n")
+	}
 	var header, body []fragment
 	for i, row := range rows {
 		tag := "td"
@@ -249,20 +300,17 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 		var cells []fragment
 		var lines []string
 		for j, c := range row {
-			cells = append(cells, wrap(tag, c))
+			node := &documentNode{Kind: tag}
+			if styled {
+				node.Style = emailCellStyle(tableAlignment(n, j))
+			}
+			cells = append(cells, element(node, c))
 			if i > 0 {
-				label := "Column " + strconv.Itoa(j+1)
-				if j < len(labels) && labels[j] != "" {
-					label = labels[j]
-					if head[j].webLinkSuffix != "" {
-						label += " "
-					}
-				}
 				value := c.text
-				if r.mobileChat() && value == "" {
+				if (r.mobileChat() || enhanced) && value == "" {
 					value = "—"
 				}
-				lines = append(lines, label+": "+value)
+				lines = append(lines, columnLabel(j)+": "+value)
 			}
 		}
 		tr := wrap("tr", join(cells, ""))
@@ -270,11 +318,7 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 			header = append(header, tr)
 		} else {
 			body = append(body, tr)
-			if r.mobileChat() {
-				cards = append(cards, "- "+strings.Join(lines, " · "))
-			} else {
-				cards = append(cards, strings.Join(lines, "\n"))
-			}
+			cards = append(cards, card(lines))
 		}
 	}
 	separator := "\n\n"
@@ -284,8 +328,20 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 	s := strings.Join(cards, separator)
 	if len(cards) == 0 {
 		s = strings.Join(labels, " | ")
+		if enhanced {
+			var lines []string
+			for j := range labels {
+				lines = append(lines, columnLabel(j)+": —")
+			}
+			s = card(lines)
+		}
 	}
-	if !r.rich || r.target == "slack" {
+	if styled && r.rich {
+		table := element(&documentNode{Kind: "table", Style: emailTableStyle}, join([]fragment{wrap("thead", join(header, "")), wrap("tbody", join(body, ""))}, ""))
+		table.text = s
+		return table, nil
+	}
+	if !r.rich || r.target == "slack" || mode == TableCards {
 		var lines []fragment
 		for i, line := range strings.Split(s, "\n") {
 			if i > 0 {
@@ -299,10 +355,44 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 	table.text = s
 	return table, nil
 }
+
+// codeTable renders pipe-separated rows as one code block without padding.
+func (r *renderer) codeTable(rows [][]fragment) (fragment, error) {
+	cell := strings.NewReplacer("|", `\|`, "\n", " ")
+	lines := make([]string, 0, len(rows))
+	for _, row := range rows {
+		values := make([]string, 0, len(row))
+		for _, c := range row {
+			value := cell.Replace(c.text)
+			if value == "" {
+				value = "—"
+			}
+			values = append(values, value)
+		}
+		lines = append(lines, strings.Join(values, " | "))
+	}
+	s := strings.Join(lines, "\n")
+	p := wrap("pre", wrap("code", literal(s)))
+	if e := r.warn("TABLE_AS_ROWS"); e != nil {
+		return fragment{}, e
+	}
+	switch {
+	case r.rich:
+		return p, nil
+	case r.marker != "" && r.target != Threema:
+		return r.draftCode(p, s, true)
+	default:
+		return p, r.warn("FORMAT_AS_TEXT")
+	}
+}
+
 func (r *renderer) code(value string, block bool) (fragment, error) {
 	p := wrap("code", literal(value))
 	if block {
 		p = wrap("pre", p)
+	}
+	if !r.rich && r.opts.AIDraft && r.marker != "" && r.target != Threema {
+		return r.draftCode(p, value, block)
 	}
 	if !r.rich {
 		if r.marker != "" && r.target != "threema" && !strings.Contains(value, "`") {
@@ -334,8 +424,26 @@ func (r *renderer) renderNode(n ast.Node, depth int) (fragment, error) {
 		return fragment{}, ErrLimit
 	}
 	switch t := n.(type) {
+	case *mathNode:
+		value := t.raw
+		if !t.oversized {
+			if converted, ok := convertMath(t.body, t.dollar); ok {
+				value = converted
+			}
+		}
+		p := literal(value)
+		if r.marker != "" && strings.ContainsAny(p.text, "*_~`") {
+			return p, r.warn("AMBIGUOUS_MARKER")
+		}
+		return p, nil
 	case *ast.Text:
 		p := literal(decodeMarkdown(t.Value(r.source)))
+		if r.opts.AIDraft {
+			var e error
+			if p, e = r.draftText(p.text); e != nil {
+				return fragment{}, e
+			}
+		}
 		if r.marker != "" && strings.ContainsAny(p.text, "*_~`") {
 			if e := r.warn("AMBIGUOUS_MARKER"); e != nil {
 				return fragment{}, e
@@ -412,18 +520,41 @@ func (r *renderer) renderContainer(n ast.Node, depth int) (fragment, error) {
 	switch t := n.(type) {
 	case *ext.Footnote:
 		label := literal(fmt.Sprintf("[%d] ", t.Index))
+		if r.opts.AIDraft && len(parts) > 0 && len(parts[0].nodes) == 1 && parts[0].nodes[0].Kind == "p" {
+			// Keep the label inside the first paragraph so mail clients do not
+			// render it on a line of its own.
+			first := parts[0]
+			paragraph := first.nodes[0]
+			paragraph.Children = append(label.nodes, paragraph.Children...)
+			first.text = label.text + first.text
+			first.htmlUnits += label.htmlUnits
+			first.leadingWebURL = ""
+			parts[0] = first
+			return wrap("div", join(parts, sep)), nil
+		}
 		return wrap("div", join([]fragment{label, join(parts, sep)}, "")), nil
 	case *ext.FootnoteList, *ast.Document:
 		return join(parts, sep), nil
 	case *ast.ListItem:
 		return renderItem(t, parts), nil
 	case *ast.List:
-		return renderList(t, parts), nil
+		var numbers []int
+		if r.opts.AIDraft && t.IsOrdered() {
+			numbers = make([]int, 0, len(parts))
+			for c := t.FirstChild(); c != nil; c = c.NextSibling() {
+				number, ok := sourceItemNumber(c, r.source)
+				if !ok {
+					number = t.Start + len(numbers)
+				}
+				numbers = append(numbers, number)
+			}
+		}
+		return renderList(t, parts, numbers), nil
 	case *ast.Blockquote:
 		p := wrap("blockquote", join(parts, sep))
 		if !r.rich {
-			switch r.target {
-			case WhatsApp, GoogleChat, Telegram, Discord:
+			switch {
+			case r.opts.AIDraft, r.target == WhatsApp, r.target == GoogleChat, r.target == Telegram, r.target == Discord:
 				p.text = "> " + strings.ReplaceAll(p.text, "\n", "\n> ")
 			default:
 				return p, r.warn("FORMAT_AS_TEXT")
@@ -432,6 +563,9 @@ func (r *renderer) renderContainer(n ast.Node, depth int) (fragment, error) {
 		return p, nil
 	}
 
+	if r.opts.AIDraft && !r.rich {
+		flattenLinkParentheses(parts)
+	}
 	p := join(parts, "")
 	switch t := n.(type) {
 	case *ast.Paragraph:
@@ -443,9 +577,12 @@ func (r *renderer) renderContainer(n ast.Node, depth int) (fragment, error) {
 		if child, ok := n.FirstChild().(*ast.Emphasis); ok && child.Level == 2 && n.ChildCount() == 1 {
 			delimiter = ""
 		}
+		if r.opts.AIDraft && containsKind(p.nodes, "strong") {
+			delimiter = ""
+		}
 		return r.styled("h"+strconv.Itoa(t.Level), delimiter, p, !r.rich)
 	case *ast.Emphasis:
-		if r.target == WhatsApp && t.Level == 1 && t.ChildCount() == 1 {
+		if (r.target == WhatsApp || r.opts.AIDraft) && t.Level == 1 && t.ChildCount() == 1 {
 			if digit, ok := t.FirstChild().(*ast.Text); ok {
 				start, stop := digit.Segment.Start, digit.Segment.Stop
 				if start >= 2 && stop+1 < len(r.source) &&
@@ -525,7 +662,9 @@ func renderItem(item *ast.ListItem, parts []fragment) fragment {
 	return wrap("li", join(parts, ""))
 }
 
-func renderList(list *ast.List, parts []fragment) fragment {
+// renderList numbers items consecutively unless numbers lists the authored
+// number of each item.
+func renderList(list *ast.List, parts []fragment, numbers []int) fragment {
 	node := &documentNode{Kind: "ul"}
 	if list.IsOrdered() {
 		start := list.Start
@@ -535,7 +674,11 @@ func renderList(list *ast.List, parts []fragment) fragment {
 	for i := range parts {
 		prefix := "- "
 		if list.IsOrdered() {
-			prefix = strconv.Itoa(list.Start+i) + ". "
+			number := list.Start + i
+			if i < len(numbers) {
+				number = numbers[i]
+			}
+			prefix = strconv.Itoa(number) + ". "
 		}
 		parts[i].text = prefix + strings.ReplaceAll(parts[i].text, "\n", "\n  ")
 	}
@@ -589,7 +732,19 @@ func renderDocument(markdown string, target Target, options Options) (fragment, 
 	default:
 		return fragment{}, nil, fmt.Errorf("%w %q: expected plaintext, html, email, whatsapp, google-chat, slack, telegram, discord, threema, viber, teams or signal", ErrUnknownTarget, target)
 	}
-	parser := goldmark.New(goldmark.WithExtensions(extension.Table, extension.Strikethrough, extension.TaskList, extension.Footnote), goldmark.WithParserOptions(gmparser.WithASTTransformers(util.Prioritized(preserveSourceNotes{}, 998))))
+	parserOptions := []gmparser.Option{gmparser.WithASTTransformers(util.Prioritized(preserveSourceNotes{}, 998))}
+	if opts.enhanced() {
+		r.tables = &tableSource{lines: map[int]tableLine{}}
+		// Lower values run first: record lines before the table extension
+		// (priority 200) slices the paragraph.
+		parserOptions = append(parserOptions, gmparser.WithParagraphTransformers(util.Prioritized(r.tables, 150)))
+	}
+	if opts.AIDraft {
+		parserOptions = append(parserOptions,
+			gmparser.WithInlineParsers(util.Prioritized(mathParser{}, 50)),
+			gmparser.WithASTTransformers(util.Prioritized(aiDraftTransformer{}, 999)))
+	}
+	parser := goldmark.New(goldmark.WithExtensions(extension.Table, extension.Strikethrough, extension.TaskList, extension.Footnote), goldmark.WithParserOptions(parserOptions...))
 	tree := parser.Parser().Parse(gmtext.NewReader(r.source))
 	value, err := r.visit(tree, 0)
 	if err != nil {
@@ -613,7 +768,7 @@ func ConvertWith(markdown string, target Target, options Options) (Result, error
 	if err != nil {
 		return Result{}, err
 	}
-	out := Result{Target: target, Text: value.text, Diagnostics: notices(r.warnings)}
+	out := Result{Target: target, Text: value.text, Diagnostics: notices(r.warnings), HasTable: r.hasTable}
 	out.Format = "text"
 
 	if r.marker != "" {

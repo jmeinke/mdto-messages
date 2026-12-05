@@ -36,11 +36,31 @@ const (
 	Strict Policy = "strict"
 )
 
+// TableMode selects how [ConvertWith] renders Markdown tables.
+type TableMode string
+
+const (
+	// TableAuto keeps the destination's native table rendering (the default).
+	TableAuto TableMode = "auto"
+	// TableCards renders every row as labeled fields, also for HTML targets.
+	TableCards TableMode = "cards"
+	// TableCode renders pipe-separated columns as a code block.
+	TableCode TableMode = "code"
+)
+
 // Options controls a single conversion. Zero values select the defaults.
 type Options struct {
 	Policy Policy
 	// MaxInputLength limits UTF-16 units; the default is 32768, the maximum 131072.
 	MaxInputLength int
+	// AIDraft opts into cleanups for drafts written by language models: simple
+	// math, legacy citations, tracking parameters, native chat code fences,
+	// source list numbers, quote prefixes and callouts. Only [ConvertWith]
+	// supports it; [ToMessagesWith] rejects it with [ErrInvalidInput].
+	AIDraft bool `json:"aiDraft,omitempty"`
+	// TableMode selects table rendering. Only [ConvertWith] supports values
+	// other than [TableAuto]; [ToMessagesWith] rejects them with [ErrInvalidInput].
+	TableMode TableMode `json:"tableMode,omitempty"`
 }
 
 // Errors returned by conversion functions can be tested with errors.Is.
@@ -58,6 +78,9 @@ type Result struct {
 	Target      Target       `json:"target"`
 	Text        string       `json:"text"`
 	HTML        *string      `json:"html,omitempty"`
+	// HasTable reports a parsed Markdown table. It is set only when the
+	// conversion opted into AIDraft or a TableMode other than TableAuto.
+	HasTable bool `json:"hasTable,omitempty"`
 }
 
 func (opts Options) validated() (Options, error) {
@@ -66,6 +89,13 @@ func (opts Options) validated() (Options, error) {
 	default:
 		return Options{}, fmt.Errorf("%w: policy must be readable, compact or strict", ErrInvalidInput)
 	}
+	switch opts.TableMode {
+	case "":
+		opts.TableMode = TableAuto
+	case TableAuto, TableCards, TableCode:
+	default:
+		return Options{}, fmt.Errorf("%w: TableMode must be auto, cards or code", ErrInvalidInput)
+	}
 	if opts.MaxInputLength == 0 {
 		opts.MaxInputLength = 32768
 	}
@@ -73,6 +103,11 @@ func (opts Options) validated() (Options, error) {
 		return Options{}, fmt.Errorf("%w: MaxInputLength must be 1 to 131072 UTF-16 units", ErrInvalidInput)
 	}
 	return opts, nil
+}
+
+// enhanced reports an opt-in into draft enhancements that change table text.
+func (opts Options) enhanced() bool {
+	return opts.AIDraft || opts.TableMode != "" && opts.TableMode != TableAuto
 }
 
 func notices(codes []string) []Diagnostic {

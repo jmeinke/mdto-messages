@@ -27,13 +27,14 @@ const COMMANDS: Record<string, string> = {
   theta: "θ", lambda: "λ", mu: "μ", pi: "π", sigma: "σ", tau: "τ",
   phi: "φ", omega: "ω", Delta: "Δ", Sigma: "Σ", Omega: "Ω",
 };
-const plainMath = /^[\p{L}\p{N}\s+\-=<>()[\],.;:/|!']$/u;
+const plainMath = /^[\p{L}\p{N}\s*+\-=<>()[\],.;:/|!']$/u;
 
 /**
  * Convert a simple math expression to Unicode text. Returns undefined for
  * anything unknown or ambiguous so the caller can keep the source verbatim.
  */
 export function convertMath(body: string): string | undefined {
+  if (body.length > MATH_LIMIT) return undefined;
   let out = "";
   for (let i = 0; i < body.length; ) {
     const c = String.fromCodePoint(body.codePointAt(i)!);
@@ -86,17 +87,25 @@ export function matchMath(src: string): MathMatch | undefined {
   else if (src.startsWith("\\(")) [open, close] = ["\\(", "\\)"];
   else if (src.startsWith("\\[")) [open, close] = ["\\[", "\\]"];
   else return undefined;
-  const end = src.slice(0, MATH_LIMIT).indexOf(close, open.length);
+  // Stop at the next delimiter, nested bracket opener or code boundary.
+  // Long paired expressions can then be emitted verbatim without a second parse.
+  const markers = open === "$" || open === "$$"
+    ? (open === "$" ? /[$`\n]/g : /\$\$|`|\n\s*\n/g)
+    : (open === "\\(" ? /\\[()]|`|\n/g : /\\[\[\]]|`|\n\s*\n/g);
+  markers.lastIndex = open.length;
+  const marker = markers.exec(src);
+  const end = marker?.[0] === close ? marker.index : -1;
   if (end < 0) return undefined;
   const body = src.slice(open.length, end);
   if (!body.trim() || body.includes("\n\n")) return undefined;
   if (open === "$") {
     // Pandoc's rule keeps ordinary currency such as "$5 and $10" literal.
+    if (/^[0-9.,]+$/.test(body)) return { raw: src.slice(0, end + 1), body: "" };
     if (/\s/u.test(body[0]) || /\s/u.test(body[body.length - 1])) return;
     if (/[0-9]/.test(src[end + 1] ?? "") || body.endsWith("\\")) return;
   } else if (open === "$$") {
     if (body.includes("$")) return undefined;
-  } else if (!/[\\^_=+<>0-9-]/.test(body)) {
+  } else if (/^[A-Za-z]{2,}$/.test(body)) {
     // An escaped bracket pair such as \[note\] is not mathematics.
     return undefined;
   }
@@ -182,7 +191,7 @@ const trackingKeys = new Set([
 ]);
 // Any key that may carry a signature or credential keeps the URL untouched.
 const sensitiveKey =
-  /^(?:x-amz-|x-goog-)|sig|token|auth|key|secret|credential|hmac|policy|expires|password|session|nonce|hash|code/i;
+  /^(?:x-amz-|x-goog-|x-ms-|x-cos-|x-oss-)|sig|token|auth|key|secret|credential|hmac|policy|expires|password|session|nonce|hash|^code$|^state$|^jwt$/i;
 
 /**
  * Remove known utm_* parameters from an ordinary http(s) URL. The functional
@@ -232,12 +241,26 @@ const calloutLabels: Record<string, string> = {
   WARNING: "Warning",
   CAUTION: "Caution",
 };
-const calloutMarker = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(?:\r?\n|$)/i;
+const calloutMarker = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(?=\s|$)/i;
 
 /** The readable label for a GitHub-style callout marker, if `raw` starts with one. */
 export function calloutLabel(raw: string): string | undefined {
   const match = calloutMarker.exec(raw);
   return match ? calloutLabels[match[1].toUpperCase()] : undefined;
+}
+
+/** Count Markdown cells before a parser pads or drops mismatched cells. */
+export function tableWidth(line: string): number {
+  const row = line.trim();
+  let separators = 0;
+  let escaped = false;
+  let endsWithSeparator = false;
+  for (const char of row) {
+    endsWithSeparator = char === "|" && !escaped;
+    if (endsWithSeparator) separators++;
+    escaped = char === "\\" && !escaped;
+  }
+  return separators + 1 - Number(row.startsWith("|")) - Number(endsWithSeparator);
 }
 
 /** Source number of an ordered list item, such as 10 in "10. text". */

@@ -29,6 +29,7 @@ import {
   legacyCitations,
   listNumber,
   stripTracking,
+  tableWidth,
 } from "./draft.js";
 import { MarkdownTokenizer, decodeReferences } from "./tokenizer.js";
 import markedFootnote, {
@@ -233,7 +234,7 @@ class Renderer {
           this.markers &&
           !(t.tokens.length === 1 && t.tokens[0].type === "strong") &&
           // Nested bold markers would cancel out in chat composers.
-          !(this.draft && t.tokens.some((child) => child.type === "strong"))
+          !(this.draft && contains(value.nodes, "strong"))
         ) {
           markText(value, this.bold);
         }
@@ -407,9 +408,20 @@ class Renderer {
   private table(t: Tokens.Table, depth: number): Fragment {
     if (t.header.length > 32 || t.rows.length > 256)
       throw new ConversionError("LIMIT");
-    this.sawTable = true;
     const mode = this.tableMode;
     const enhanced = this.draft || mode !== "auto";
+    if (enhanced) {
+      const lines = t.raw.replace(/\n+$/, "").split("\n");
+      if (lines.slice(2).some((line) => tableWidth(line) !== t.header.length)) {
+        const parts = lines.flatMap((line, i) => [
+          ...(i ? [{ ...wrap("br", literal("")), text: "\n" }] : []),
+          literal(line),
+        ]);
+        if (this.markers && /[*_~`]/.test(t.raw)) this.warn("AMBIGUOUS_MARKER");
+        return wrap("p", join(parts));
+      }
+    }
+    this.sawTable = true;
     const native = mode === "auto" && this.rich && this.target !== "slack";
     if (!native) this.warn("TABLE_AS_ROWS");
     const header = t.header.map((cell) => this.render(cell.tokens, depth + 1));

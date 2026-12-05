@@ -20,6 +20,8 @@ type documentNode struct {
 	Text     *string         `json:"text,omitempty"`
 	URL      string          `json:"url,omitempty"`
 	Start    *int            `json:"start,omitempty"`
+	// Style is a fixed inline style for opt-in email tables; never serialized.
+	Style string `json:"-"`
 }
 
 // document is the portable v1 semantic projection.
@@ -345,6 +347,9 @@ func ToMessagesWith(markdown string, target Target, options Options) (Batch, err
 	opts, err := options.validated()
 	if err != nil {
 		return Batch{}, err
+	}
+	if opts.AIDraft || opts.TableMode != TableAuto {
+		return Batch{}, fmt.Errorf("%w: AIDraft and TableMode are supported only by ConvertWith", ErrInvalidInput)
 	}
 	switch target {
 	case "whatsapp", "viber", "threema", "teams", "google-chat":

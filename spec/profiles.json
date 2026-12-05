@@ -509,5 +509,52 @@
     "warnings": [
       "TABLE_AS_ROWS"
     ]
+  },
+  {
+    "name": "AI draft combined heading",
+    "input": "# *A **bold** thing*",
+    "target": "whatsapp",
+    "options": {
+      "aiDraft": true
+    },
+    "text": "_A *bold* thing_",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "AI draft math product and cash",
+    "input": "\\(a*b*c\\) and $5$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "text": "a*b*c and $5$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft retains surplus table cells",
+    "input": "| A | B |\n|--|--|\n| 1 | 2 | 3 |",
+    "target": "email",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "| A | B |\n|--|--|\n| 1 | 2 | 3 |",
+    "html": "<p>| A | B |<br>|--|--|<br>| 1 | 2 | 3 |</p>",
+    "warnings": []
+  },
+  {
+    "name": "AI draft escaped prose and scalar math",
+    "input": "\\[term\\] and \\(x\\)",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "text": "[term] and x",
+    "html": null,
+    "warnings": []
   }
 ]

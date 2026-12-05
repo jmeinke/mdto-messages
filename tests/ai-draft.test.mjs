@@ -211,3 +211,11 @@ test("long signed bare URLs keep the complete query and destination", () => {
   assert.equal(result.text, url);
   assert.ok(result.html.includes('href="' + url.replaceAll("&", "&amp;") + '"'));
 });
+
+test("oversized paired formulas stay literal including Markdown punctuation", () => {
+  const expression = "a".repeat(1500) + "\\frac{*x*}{b}";
+  for (const [open, close] of [["$", "$"], ["$$", "$$"], ["\\(", "\\)"], ["\\[", "\\]"]]) {
+    const source = open + expression + close;
+    assert.equal(draft(source).text, source);
+  }
+});

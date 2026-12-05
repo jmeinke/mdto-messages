@@ -111,7 +111,9 @@ export function matchMath(src: string): MathMatch | undefined {
     ? (open === "$" ? /[$`\n]/g : /\$\$|`|\n\s*\n/g)
     : (open === "\\(" ? /\\[()]|`|\n/g : /\\[\[\]]|`|\n\s*\n/g);
   markers.lastIndex = open.length;
-  const marker = markers.exec(src);
+  let marker = markers.exec(src);
+  while (marker?.[0] === close && open.startsWith("$") && src[marker.index - 1] === "\\")
+    marker = markers.exec(src);
   const end = marker?.[0] === close ? marker.index : -1;
   if (end < 0) return undefined;
   const body = src.slice(open.length, end);
@@ -120,10 +122,8 @@ export function matchMath(src: string): MathMatch | undefined {
     // Pandoc's rule keeps ordinary currency such as "$5 and $10" literal.
     if (/^[0-9.,]+$/.test(body)) return { raw: src.slice(0, end + 1), body: "" };
     if (/\s/u.test(body[0]) || /\s/u.test(body[body.length - 1])) return;
-    if (/[0-9$]/.test(src[end + 1] ?? "") || body.endsWith("\\")) return;
-  } else if (open === "$$") {
-    if (body.includes("$")) return undefined;
-  } else if (/^[A-Za-z]{2,}$/.test(body)) {
+    if (/[0-9$]/.test(src[end + 1] ?? "")) return;
+  } else if (open.startsWith("\\") && /^[A-Za-z]{2,}$/.test(body)) {
     // An escaped bracket pair such as \[note\] is not mathematics.
     return undefined;
   }
@@ -137,10 +137,10 @@ function mathOpener(src: string, i: number): boolean {
   return next !== undefined && !/\s/u.test(next);
 }
 
-/** Bare http(s) URL at the start of `src`, without trailing sentence
+/** Bare web URL at the start of `src`, without trailing sentence
  * punctuation or an unmatched closing bracket. */
 export function matchBareUrl(src: string): string | undefined {
-  const match = /^https?:\/\/[^\s\u0085﻿<>"`]+/i.exec(src);
+  const match = /^(?:https?:\/\/|www\.)[^\s\u0085﻿<>"`]+/i.exec(src);
   if (!match) return undefined;
   const source = match[0];
   const pairs: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
@@ -159,7 +159,9 @@ export function matchBareUrl(src: string): string | undefined {
     end--;
   }
   const url = source.slice(0, end);
-  return normalizeLink(url) ? url : undefined;
+  // A scheme-less web address stays literal, just as it did before this pass.
+  const destination = /^www\./i.test(url) ? "https://" + url : url;
+  return normalizeLink(destination) ? url : undefined;
 }
 
 /** Inline tokenizer extensions that only run when aiDraft is enabled. The URL
@@ -169,7 +171,7 @@ export const draftExtensions: TokenizerExtension[] = [
     name: "draftUrl",
     level: "inline",
     start(src: string) {
-      const index = src.search(/https?:\/\//i);
+      const index = src.search(/https?:\/\/|\bwww\./i);
       return index < 0 ? undefined : index;
     },
     tokenizer(src: string) {

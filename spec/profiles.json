@@ -845,5 +845,41 @@
     "text": "$x$$y$",
     "html": null,
     "warnings": []
+  },
+  {
+    "name": "AI draft preserves scheme-less URL with math syntax",
+    "input": "See www.example.com/$x^2$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "See www.example.com/$x^2$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft preserves escaped dollar in unsupported math",
+    "input": "Outside $a\\$b$ here",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "Outside $a\\$b$ here",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft preserves nested inline dollars in display math",
+    "input": "Display $$a + $b$ + c$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "Display $$a + $b$ + c$$",
+    "html": null,
+    "warnings": []
   }
 ]

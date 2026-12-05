@@ -112,7 +112,10 @@ func (mathParser) Parse(_ ast.Node, block gmtext.Reader, _ gmparser.Context) ast
 			}
 			if open == "$" {
 				before := current[i-1]
-				if before == ' ' || before == '\t' || before == '\\' ||
+				if before == '\\' {
+					continue
+				}
+				if before == ' ' || before == '\t' ||
 					i+1 < len(current) && (isDigit(current[i+1]) || current[i+1] == '$') {
 					return nil
 				}

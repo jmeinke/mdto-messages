@@ -19,7 +19,7 @@
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist', {recursive: true, force: true})\" && tsc -p tsconfig.json",
     "test": "npm run build && node --test",
-    "prepare": "npm run build",
+    "prepack": "npm run build",
     "build:example": "npm run build && node scripts/build-browser-example.mjs"
   },
   "dependencies": {

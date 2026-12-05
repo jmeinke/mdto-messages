@@ -1,0 +1,247 @@
+// Opt-in readability helpers for AI-generated drafts. Every function here is
+// pure and bounded; callers only apply them to prose, never to code, raw HTML
+// or link destinations other than the tracking-parameter pass.
+import type { TokenizerExtension } from "marked";
+import { normalizeLink } from "./links.js";
+
+/** Longest span, in UTF-16 units, scanned for a closing math delimiter. */
+const MATH_LIMIT = 1024;
+const SUPERSCRIPT: Record<string, string> = {
+  "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴",
+  "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹",
+  "+": "⁺", "-": "⁻", "=": "⁼", "(": "⁽", ")": "⁾", n: "ⁿ", i: "ⁱ",
+};
+const SUBSCRIPT: Record<string, string> = {
+  "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄",
+  "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉",
+  "+": "₊", "-": "₋", "=": "₌", "(": "₍", ")": "₎",
+  a: "ₐ", e: "ₑ", h: "ₕ", i: "ᵢ", j: "ⱼ", k: "ₖ", l: "ₗ", m: "ₘ",
+  n: "ₙ", o: "ₒ", p: "ₚ", r: "ᵣ", s: "ₛ", t: "ₜ", u: "ᵤ", v: "ᵥ", x: "ₓ",
+};
+const COMMANDS: Record<string, string> = {
+  to: "→", rightarrow: "→", leftarrow: "←", Rightarrow: "⇒",
+  leftrightarrow: "↔", approx: "≈", times: "×", cdot: "·", pm: "±",
+  mp: "∓", le: "≤", leq: "≤", ge: "≥", geq: "≥", ne: "≠", neq: "≠",
+  infty: "∞", ldots: "…", cdots: "⋯", sum: "∑", partial: "∂", in: "∈",
+  alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε",
+  theta: "θ", lambda: "λ", mu: "μ", pi: "π", sigma: "σ", tau: "τ",
+  phi: "φ", omega: "ω", Delta: "Δ", Sigma: "Σ", Omega: "Ω",
+};
+const plainMath = /^[\p{L}\p{N}\s+\-=<>()[\],.;:/|!']$/u;
+
+/**
+ * Convert a simple math expression to Unicode text. Returns undefined for
+ * anything unknown or ambiguous so the caller can keep the source verbatim.
+ */
+export function convertMath(body: string): string | undefined {
+  let out = "";
+  for (let i = 0; i < body.length; ) {
+    const c = String.fromCodePoint(body.codePointAt(i)!);
+    if (c === "\\") {
+      const command = /^\\([A-Za-z]{1,24})(?![A-Za-z])/.exec(
+        body.slice(i, i + 26),
+      );
+      if (!command || !Object.hasOwn(COMMANDS, command[1])) return undefined;
+      out += COMMANDS[command[1]];
+      i += command[0].length;
+      continue;
+    }
+    if (c === "^" || c === "_") {
+      const map = c === "^" ? SUPERSCRIPT : SUBSCRIPT;
+      let group: string;
+      if (body[i + 1] === "{") {
+        const close = body.indexOf("}", i + 2);
+        if (close < 0) return undefined;
+        group = body.slice(i + 2, close);
+        i = close + 1;
+      } else {
+        group = body[i + 1] ?? "";
+        i += 2;
+      }
+      if (!group) return undefined;
+      for (const g of group) {
+        if (!Object.hasOwn(map, g)) return undefined;
+        out += map[g];
+      }
+      continue;
+    }
+    if (!plainMath.test(c)) return undefined;
+    out += c;
+    i += c.length;
+  }
+  out = out.trim();
+  return out || undefined;
+}
+
+interface MathMatch {
+  raw: string;
+  body: string;
+}
+
+/** Match one paired math span at the start of `src`. */
+export function matchMath(src: string): MathMatch | undefined {
+  let open: string, close: string;
+  if (src.startsWith("$$")) open = close = "$$";
+  else if (src[0] === "$") open = close = "$";
+  else if (src.startsWith("\\(")) [open, close] = ["\\(", "\\)"];
+  else if (src.startsWith("\\[")) [open, close] = ["\\[", "\\]"];
+  else return undefined;
+  const end = src.slice(0, MATH_LIMIT).indexOf(close, open.length);
+  if (end < 0) return undefined;
+  const body = src.slice(open.length, end);
+  if (!body.trim() || body.includes("\n\n")) return undefined;
+  if (open === "$") {
+    // Pandoc's rule keeps ordinary currency such as "$5 and $10" literal.
+    if (/\s/u.test(body[0]) || /\s/u.test(body[body.length - 1])) return;
+    if (/[0-9]/.test(src[end + 1] ?? "") || body.endsWith("\\")) return;
+  } else if (open === "$$") {
+    if (body.includes("$")) return undefined;
+  } else if (!/[\\^_=+<>0-9-]/.test(body)) {
+    // An escaped bracket pair such as \[note\] is not mathematics.
+    return undefined;
+  }
+  return { raw: src.slice(0, end + close.length), body };
+}
+
+function mathOpener(src: string, i: number): boolean {
+  if (src[i] === "\\") return src[i + 1] === "(" || src[i + 1] === "[";
+  if (i > 0 && /[\p{L}\p{N}\\$]/u.test(src[i - 1])) return false;
+  const next = src[i + 1];
+  return next !== undefined && !/\s/u.test(next);
+}
+
+/** Bare http(s) URL at the start of `src`, without trailing sentence
+ * punctuation or an unmatched closing bracket. */
+export function matchBareUrl(src: string): string | undefined {
+  const match = /^https?:\/\/[^\s\u0085﻿<>"`]+/i.exec(src);
+  if (!match) return undefined;
+  const source = match[0];
+  const pairs: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
+  const excess = new Map<string, number>();
+  for (const [close, open] of Object.entries(pairs)) {
+    excess.set(close, source.split(close).length - source.split(open).length);
+  }
+  let end = source.length;
+  while (end) {
+    const last = source[end - 1];
+    if ((excess.get(last) ?? 0) > 0) {
+      excess.set(last, excess.get(last)! - 1);
+    } else if (!".,:;!?'".includes(last)) {
+      break;
+    }
+    end--;
+  }
+  const url = source.slice(0, end);
+  return normalizeLink(url) ? url : undefined;
+}
+
+/** Inline tokenizer extensions that only run when aiDraft is enabled. The URL
+ * rule is registered first so math delimiters inside a bare URL stay literal. */
+export const draftExtensions: TokenizerExtension[] = [
+  {
+    name: "draftUrl",
+    level: "inline",
+    start(src: string) {
+      const index = src.search(/https?:\/\//i);
+      return index < 0 ? undefined : index;
+    },
+    tokenizer(src: string) {
+      const url = matchBareUrl(src);
+      return url ? { type: "draftUrl", raw: url, text: url } : undefined;
+    },
+  },
+  {
+    name: "draftMath",
+    level: "inline",
+    start(src: string) {
+      const candidate = /\$|\\[([]/g;
+      for (let m; (m = candidate.exec(src)); )
+        if (mathOpener(src, m.index)) return m.index;
+      return undefined;
+    },
+    tokenizer(src: string) {
+      const match = matchMath(src);
+      return match
+        ? { type: "draftMath", raw: match.raw, text: match.body }
+        : undefined;
+    },
+  },
+];
+
+const trackingKeys = new Set([
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_term",
+  "utm_content",
+  "utm_id",
+  "utm_name",
+  "utm_source_platform",
+  "utm_creative_format",
+  "utm_marketing_tactic",
+]);
+// Any key that may carry a signature or credential keeps the URL untouched.
+const sensitiveKey =
+  /^(?:x-amz-|x-goog-)|sig|token|auth|key|secret|credential|hmac|policy|expires|password|session|nonce|hash|code/i;
+
+/**
+ * Remove known utm_* parameters from an ordinary http(s) URL. The functional
+ * query keeps its original encoding and order, and the fragment is retained.
+ * Signed, authenticated or unrecognized queries are returned unchanged.
+ */
+export function stripTracking(url: string): string {
+  if (!/^https?:\/\//i.test(url) || url.length > 4096) return url;
+  const hash = url.indexOf("#");
+  const beforeHash = hash < 0 ? url : url.slice(0, hash);
+  const fragment = hash < 0 ? "" : url.slice(hash);
+  const mark = beforeHash.indexOf("?");
+  if (mark < 0) return url;
+  const query = beforeHash.slice(mark + 1);
+  if (!query || query.includes(";")) return url;
+  const pairs = query.split("&");
+  if (pairs.length > 256) return url;
+  const kept: string[] = [];
+  for (const pair of pairs) {
+    let key: string;
+    try {
+      key = decodeURIComponent(pair.split("=", 1)[0].replace(/\+/g, " "));
+    } catch {
+      return url;
+    }
+    if (!/^[A-Za-z0-9_.\-[\]]+$/.test(key) || sensitiveKey.test(key))
+      return url;
+    if (!trackingKeys.has(key.toLowerCase())) kept.push(pair);
+  }
+  if (kept.length === pairs.length) return url;
+  return (
+    beforeHash.slice(0, mark) +
+    (kept.length ? "?" + kept.join("&") : "") +
+    fragment
+  );
+}
+
+/** Legacy assistant citations such as 【4†source】 become [4]. */
+export function legacyCitations(text: string): string {
+  return text.replace(/【(\d{1,4})(?:[†‡:][^【】\n]{0,200})?】/g, "[$1]");
+}
+
+const calloutLabels: Record<string, string> = {
+  NOTE: "Note",
+  TIP: "Tip",
+  IMPORTANT: "Important",
+  WARNING: "Warning",
+  CAUTION: "Caution",
+};
+const calloutMarker = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(?:\r?\n|$)/i;
+
+/** The readable label for a GitHub-style callout marker, if `raw` starts with one. */
+export function calloutLabel(raw: string): string | undefined {
+  const match = calloutMarker.exec(raw);
+  return match ? calloutLabels[match[1].toUpperCase()] : undefined;
+}
+
+/** Source number of an ordered list item, such as 10 in "10. text". */
+export function listNumber(raw: string): number | undefined {
+  const match = /^[ \t]{0,3}(\d{1,9})[.)]/.exec(raw);
+  return match ? Number(match[1]) : undefined;
+}

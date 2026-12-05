@@ -3,8 +3,19 @@ export interface DocumentNode {
   text?: string;
   url?: string;
   start?: number;
+  /** A key into the fixed style table; never author-supplied CSS. */
+  style?: StyleName;
   children: DocumentNode[];
 }
+// Inline styles for email tables. Only these constants can reach the output.
+const styles = {
+  table: "border-collapse:collapse",
+  cell: "border:1px solid #d0d7de;padding:6px 10px",
+  cellLeft: "border:1px solid #d0d7de;padding:6px 10px;text-align:left",
+  cellCenter: "border:1px solid #d0d7de;padding:6px 10px;text-align:center",
+  cellRight: "border:1px solid #d0d7de;padding:6px 10px;text-align:right",
+} as const;
+export type StyleName = keyof typeof styles;
 export interface Fragment {
   text: string;
   nodes: DocumentNode[];
@@ -26,7 +37,11 @@ function opening(n: DocumentNode) {
       : n.kind === "ol" && n.start !== 1
         ? ' start="' + n.start + '"'
         : "";
-  return "<" + n.kind + attr + ">";
+  const style =
+    n.style && Object.hasOwn(styles, n.style)
+      ? ' style="' + escape(styles[n.style]) + '"'
+      : "";
+  return "<" + n.kind + attr + style + ">";
 }
 const voidElement = (kind: string) => kind === "br" || kind === "hr";
 export function html(nodes: DocumentNode[]): string {
@@ -49,7 +64,7 @@ export function literal(text: string): Fragment {
 export function wrap(
   kind: string,
   part: Fragment,
-  attributes: Pick<DocumentNode, "url" | "start"> = {},
+  attributes: Pick<DocumentNode, "url" | "start" | "style"> = {},
 ): Fragment {
   const node = { kind, ...attributes, children: part.nodes };
   return {

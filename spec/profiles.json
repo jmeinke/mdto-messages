@@ -833,5 +833,17 @@
     "warnings": [
       "TABLE_AS_ROWS"
     ]
+  },
+  {
+    "name": "AI draft retains adjacent ambiguous dollar-delimited spans",
+    "input": "$x$$y$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$x$$y$",
+    "html": null,
+    "warnings": []
   }
 ]

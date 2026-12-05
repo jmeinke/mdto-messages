@@ -120,7 +120,7 @@ export function matchMath(src: string): MathMatch | undefined {
     // Pandoc's rule keeps ordinary currency such as "$5 and $10" literal.
     if (/^[0-9.,]+$/.test(body)) return { raw: src.slice(0, end + 1), body: "" };
     if (/\s/u.test(body[0]) || /\s/u.test(body[body.length - 1])) return;
-    if (/[0-9]/.test(src[end + 1] ?? "") || body.endsWith("\\")) return;
+    if (/[0-9$]/.test(src[end + 1] ?? "") || body.endsWith("\\")) return;
   } else if (open === "$$") {
     if (body.includes("$")) return undefined;
   } else if (/^[A-Za-z]{2,}$/.test(body)) {
@@ -190,7 +190,7 @@ export const draftExtensions: TokenizerExtension[] = [
       // Marked passes the unconsumed suffix here. Its start hint alone has
       // no access to the character preceding a dollar at suffix index zero.
       const previous = tokens.at(-1)?.raw;
-      if (src[0] === "$" && src[1] !== "$" && previous && /[\p{L}\p{N}]$/u.test(previous))
+      if (src[0] === "$" && src[1] !== "$" && previous && /[\p{L}\p{N}$]$/u.test(previous))
         return undefined;
       const match = matchMath(src);
       return match

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { convert, diagnostics, toMessages } from "mdto-messages";
+import { chunks } from "../dist/flatten.js";
 import { parseDocument } from "../dist/render.js";
 const fixtures = JSON.parse(
   readFileSync(new URL("../spec/messages.json", import.meta.url)),
@@ -18,6 +19,21 @@ for (const f of fixtures)
       else assert.deepEqual(strict().messages, f.messages);
     }
   });
+test("chunks rejects invalid UTF-16 limits", () => {
+  for (const limit of [1.5, 0, -1, NaN, Infinity])
+    assert.throws(() => chunks("abc", limit), RangeError);
+});
+
+test("chunks stops when the next character cannot fit", () => {
+  assert.throws(() => chunks("a😀", 1), { code: "LIMIT" });
+  assert.deepEqual(chunks("ab", 1), [
+    { start: 0, text: "a" }, { start: 1, text: "b" },
+  ]);
+  assert.deepEqual(chunks("a😀", 2), [
+    { start: 0, text: "a" }, { start: 1, text: "😀" },
+  ]);
+});
+
 test("split Telegram bold at a scalar boundary and rebase offsets", () => {
   const s = "😀".repeat(3000);
   const r = toMessages("**" + s + "**", "telegram");

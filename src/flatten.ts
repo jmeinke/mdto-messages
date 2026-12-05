@@ -124,10 +124,14 @@ export function chunks(
   text: string,
   limit: number,
 ): { start: number; text: string }[] {
+  if (!Number.isSafeInteger(limit) || limit < 1)
+    throw new RangeError("Chunk limit must be a positive safe integer.");
   const result = [];
   let start = 0;
   while (start < text.length) {
     const end = chunkEnd(text, start, limit);
+    if (end <= start)
+      throw new ConversionError("LIMIT", "The next character exceeds the chunk limit.");
     result.push({ start, text: text.slice(start, end) });
     start = end;
   }

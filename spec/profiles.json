@@ -1,5 +1,127 @@
 [
   {
+    "name": "google-chat text draft uses row titles and checkbox markers",
+    "input": "| Stop | Time |\n|---|---|\n| **Station** | 10 |\n\n- [x] Ready",
+    "target": "google-chat",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": true,
+    "text": "*Station*\nTime: 10\n\n☑ Ready",
+    "html": null,
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "telegram text draft uses row titles and checkbox markers",
+    "input": "| Stop | Time |\n|---|---|\n| **Station** | 10 |\n\n- [x] Ready",
+    "target": "telegram",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": true,
+    "text": "**Station**\nTime: 10\n\n☑ Ready",
+    "html": null,
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "discord text draft uses row titles and checkbox markers",
+    "input": "| Stop | Time |\n|---|---|\n| **Station** | 10 |\n\n- [x] Ready",
+    "target": "discord",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": true,
+    "text": "**Station**\nTime: 10\n\n☑ Ready",
+    "html": null,
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "threema text draft uses row titles and checkbox markers",
+    "input": "| Stop | Time |\n|---|---|\n| **Station** | 10 |\n\n- [x] Ready",
+    "target": "threema",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": true,
+    "text": "*Station*\nTime: 10\n\n☑ Ready",
+    "html": null,
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "viber text draft uses row titles and checkbox markers",
+    "input": "| Stop | Time |\n|---|---|\n| **Station** | 10 |\n\n- [x] Ready",
+    "target": "viber",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": true,
+    "text": "*Station*\nTime: 10\n\n☑ Ready",
+    "html": null,
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "signal text draft uses row titles and checkbox markers",
+    "input": "| Stop | Time |\n|---|---|\n| **Station** | 10 |\n\n- [x] Ready",
+    "target": "signal",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": true,
+    "text": "Station\nTime: 10\n\n☑ Ready",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT",
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "plaintext text draft uses row titles and checkbox markers",
+    "input": "| Stop | Time |\n|---|---|\n| **Station** | 10 |\n\n- [x] Ready",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": true,
+    "text": "Station\nTime: 10\n\n☑ Ready",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT",
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
+    "name": "Teams rich AI drafts keep their semantic table and list",
+    "input": "| Stop | Time |\n|---|---|\n| **Station** | 10 |\n\n- [x] Ready",
+    "target": "teams",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": true,
+    "text": "Stop: Station\nTime: 10\n\n- ☑ Ready",
+    "html": "<table><thead><tr><th>Stop</th><th>Time</th></tr></thead><tbody><tr><td><strong>Station</strong></td><td>10</td></tr></tbody></table><ul><li>☑ Ready</li></ul>",
+    "warnings": []
+  },
+  {
+    "name": "Google Chat default format keeps legacy row and list markers",
+    "input": "| Stop | Time |\n|---|---|\n| **Station** | 10 |\n\n- [x] Ready",
+    "target": "google-chat",
+    "text": "- Stop: *Station* · Time: 10\n\n- ☑ Ready",
+    "html": null,
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
+  },
+  {
     "name": "WhatsApp skips the bullet only after rendering a checkbox",
     "input": "- [x]\n- [x]foo\n- [x]  \n  second\n- ☑ authored symbol\n- [ ] actual task",
     "target": "whatsapp",

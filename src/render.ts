@@ -315,7 +315,7 @@ class Renderer {
           const number = this.draft
             ? (listNumber(item.raw) ?? start + i)
             : start + i;
-          const task = this.target === "whatsapp" && this.draft && item.task;
+          const task = !this.rich && this.draft && item.task;
           const prefix = t.ordered ? number + ". " : task ? "" : "- ";
           return { ...value, text: prefix + value.text.replace(/\n/g, "\n  ") };
         });
@@ -451,7 +451,7 @@ class Renderer {
     // A header-only table still reads as one labeled row in drafts.
     const fieldRows =
       rows.length || !enhanced ? rows : [header.map(() => literal(""))];
-    const stacked = enhanced && this.target === "whatsapp";
+    const stacked = enhanced && !this.rich;
     const headerName = header[0]?.nodes;
     const namedRows = stacked && header.length > 1 && headerName.length === 1 &&
       headerName[0].kind === "text" && /^[\p{L} ]+$/u.test(headerName[0].text!);

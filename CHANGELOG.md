@@ -5,7 +5,7 @@ This project follows Semantic Versioning. During 0.x, a minor version may change
 ## Unreleased
 
 - AI drafts render more mathematical notation in plain text, including decimal commas, floor brackets and the bounded sum in the 37% stopping-rule example.
-- WhatsApp draft cards put each field on its own line. A bold textual first cell can serve as the card title. Unordered tasks in WhatsApp AI drafts use the checkbox as their bullet.
+- Text-only draft targets stack table fields on separate lines in AI draft mode or explicit cards mode. A bold textual first cell can serve as the card title. Unordered tasks in text-only AI drafts use the checkbox as their bullet. Default conversion and rich targets retain their existing layouts.
 
 ## [0.4.0](https://github.com/jmeinke/mdto-messages/releases/tag/v0.4.0) - 2026-12-05
 

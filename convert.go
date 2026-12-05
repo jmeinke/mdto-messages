@@ -286,7 +286,7 @@ func (r *renderer) table(n *ext.Table, depth int) (fragment, error) {
 		}
 		return label
 	}
-	stacked := enhanced && r.target == WhatsApp
+	stacked := enhanced && !r.rich
 	namedRows := stacked && len(head) > 1 && len(head[0].nodes) == 1 && head[0].nodes[0].Kind == "text" &&
 		strings.IndexFunc(head[0].text, func(c rune) bool { return !unicode.IsLetter(c) && c != ' ' }) == -1
 	card := func(lines []string) string {
@@ -583,7 +583,7 @@ func (r *renderer) renderContainer(n ast.Node, depth int) (fragment, error) {
 				numbers = append(numbers, number)
 			}
 		}
-		return renderList(t, parts, numbers, r.opts.AIDraft && r.target == WhatsApp), nil
+		return renderList(t, parts, numbers, r.opts.AIDraft && !r.rich), nil
 	case *ast.Blockquote:
 		p := wrap("blockquote", join(parts, sep))
 		if !r.rich {
@@ -730,7 +730,7 @@ func renderList(list *ast.List, parts []fragment, numbers []int, taskMarkers boo
 	return element(node, join(parts, "\n"))
 }
 
-// Goldmark accepts empty tasks and "[x]word". Keep these literal in WhatsApp
+// Goldmark accepts empty tasks and "[x]word". Keep these literal in text-only
 // drafts, as the other parsers do. Delegate valid items to the native parser.
 type draftTaskParser struct{ gmparser.InlineParser }
 
@@ -803,7 +803,7 @@ func renderDocument(markdown string, target Target, options Options) (fragment, 
 			gmparser.WithASTTransformers(util.Prioritized(aiDraftTransformer{}, 999)))
 	}
 	extensions := []goldmark.Extender{extension.Table, extension.Strikethrough, extension.Footnote}
-	if opts.AIDraft && target == WhatsApp {
+	if opts.AIDraft && !r.rich {
 		parserOptions = append(parserOptions, gmparser.WithInlineParsers(util.Prioritized(draftTaskParser{extension.NewTaskCheckBoxParser()}, 0)))
 	} else {
 		extensions = append(extensions, extension.TaskList)

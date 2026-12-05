@@ -434,7 +434,7 @@ class _Renderer:
         if enhanced and not body_rows:
             # A header-only table becomes one labeled row of empty fields.
             body_rows = [[_literal("") for _ in header]]
-        stacked = enhanced and self.target == "whatsapp"
+        stacked = enhanced and not self.rich
         named_rows = (
             stacked
             and len(header) > 1
@@ -848,12 +848,7 @@ class _Renderer:
         lines = []
         for i, child in enumerate(children):
             prefix = f"{number(i)}. " if ordered else "- "
-            if (
-                not ordered
-                and self.ai_draft
-                and self.target == "whatsapp"
-                and child.rendered_task
-            ):
+            if not ordered and self.ai_draft and not self.rich and child.rendered_task:
                 prefix = ""
             lines.append(prefix + child.text.replace("\n", "\n  "))
         tag = "ol" if ordered else "ul"

@@ -4,6 +4,8 @@ Build the plain-text and HTML alternatives of a multipart email from the same in
 
 For `**Ship** today`, text is `Ship today`; html is `<p><strong>Ship</strong> today</p>`.
 
+To paste a formatted draft into your email editor, [open the email converter](https://mdtoemail.com/).
+
 ## TypeScript
 
 ```ts

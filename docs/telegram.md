@@ -4,6 +4,8 @@ Send Markdown to the Telegram Bot API with explicit formatting entities. Passing
 
 For `😀 **Ready**`, text is `😀 Ready`; the bold entity starts at UTF-16 offset 3 and has length 5.
 
+For a message you want to paste yourself, [format a Telegram draft](https://mdtochat.com/telegram).
+
 ## TypeScript
 
 ```ts

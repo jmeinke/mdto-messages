@@ -2,6 +2,12 @@
 
 This project follows Semantic Versioning. During 0.x, a minor version may change the public contract. Patch versions preserve public signatures. Where a supported interface is replaced, the release notes will name its replacement and the first version containing it.
 
+## [0.4.0](https://github.com/jmeinke/mdto-messages/releases/tag/v0.4.0) - 2026-12-05
+
+- Opt into AI draft rendering in TypeScript, Python and Go to convert simple formulas to Unicode, preserve code, and make assistant citations and ordinary tracking links easier to read. The default conversion profile is unchanged. Message-body APIs reject draft-only options.
+- Choose automatic table layout, labeled cards or code blocks for composer drafts. Enhanced conversion results indicate whether a table was found. Go users constructing Options or Result with positional struct literals should switch to keyed fields.
+- Open the matching browser converter from the platform examples and package documentation.
+
 ## [0.3.1](https://github.com/jmeinke/mdto-messages/releases/tag/v0.3.1) - 2026-11-30
 
 - Correct WhatsApp and Google Chat link text in both drafts and API bodies. For example, `**[guide](https://y.org)**` becomes `*guide:* https://y.org`, and `(see [faq](https://z.org))` becomes `(see faq: https://z.org)`. Consumers comparing exact output should update their snapshots.

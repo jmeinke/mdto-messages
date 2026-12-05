@@ -145,6 +145,8 @@ func TestProfiles(t *testing.T) {
 	b := readRepositoryFixture(t, "spec/profiles.json")
 	var fs []struct {
 		Name, Input, Target, Mode, Policy, Text, Error string
+		Options                                        Options
+		HasTable                                       bool
 		HTML                                           *string
 		Warnings                                       []string
 	}
@@ -153,7 +155,8 @@ func TestProfiles(t *testing.T) {
 	}
 	for _, f := range fs {
 		t.Run(f.Name, func(t *testing.T) {
-			r, e := ConvertWith(f.Input, Target(f.Target), Options{Policy: Policy(f.Policy)})
+			f.Options.Policy = Policy(f.Policy)
+			r, e := ConvertWith(f.Input, Target(f.Target), f.Options)
 			if f.Error != "" {
 				if !errors.Is(e, map[string]error{"LOSS": ErrLoss, "UNKNOWN_TARGET": ErrUnknownTarget}[f.Error]) {
 					t.Fatalf("expected %s, got %v", f.Error, e)
@@ -163,7 +166,7 @@ func TestProfiles(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			if r.Text != f.Text || !slices.Equal(codes(r.Diagnostics), f.Warnings) || (r.HTML == nil) != (f.HTML == nil) || r.HTML != nil && *r.HTML != *f.HTML {
+			if r.HasTable != f.HasTable || r.Text != f.Text || !slices.Equal(codes(r.Diagnostics), f.Warnings) || (r.HTML == nil) != (f.HTML == nil) || r.HTML != nil && *r.HTML != *f.HTML {
 				t.Fatalf("unexpected %+v", r)
 			}
 		})

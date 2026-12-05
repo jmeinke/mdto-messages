@@ -11,6 +11,8 @@ class _Node:
     text: str | None = None
     url: str | None = None
     start: int | None = None
+    # Only ever assigned from fixed constants in the renderer, never from input.
+    style: str | None = None
 
 
 @dataclass
@@ -44,6 +46,8 @@ def _opening(n: _Node) -> str:
         return f'<a href="{escape(n.url or "", quote=True)}">'
     if n.kind == "ol" and n.start != 1:
         return f'<ol start="{n.start}">'
+    if n.style:
+        return f'<{n.kind} style="{escape(n.style, quote=True)}">'
     return f"<{n.kind}>"
 
 

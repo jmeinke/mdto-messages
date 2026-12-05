@@ -1,6 +1,6 @@
 """Offline Markdown conversion and message bodies."""
 
-from .core import ConversionError, Result, convert
+from .core import ConversionError, DraftResult, Result, TableMode, convert
 from .diagnostics import DIAGNOSTICS
 from .messages import to_messages
 from .types import (
@@ -19,10 +19,12 @@ __all__ = [
     "ConversionError",
     "Diagnostic",
     "DiagnosticCode",
+    "DraftResult",
     "MessageBody",
     "MessageTarget",
     "Policy",
     "Result",
+    "TableMode",
     "Target",
     "convert",
     "to_messages",

@@ -6,6 +6,7 @@ import { normalizeLink } from "./links.js";
 import {
   ConversionError,
   unknownTarget,
+  rejectDraftOptions,
   describe,
   type Options,
   type Diagnostic,
@@ -151,6 +152,7 @@ export function toMessages(
   target: ApiTarget,
   options: Options = {},
 ): MessageBatch<SingleBody | TelegramBody | SlackBody | DiscordBody> {
+  rejectDraftOptions(options);
   if (
     target === "whatsapp" ||
     target === "viber" ||

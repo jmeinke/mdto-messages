@@ -16,6 +16,7 @@ type fragment struct {
 	htmlUnits     int
 	leadingWebURL string
 	webLinkSuffix string // terminal destination and any adjoining sentence punctuation
+	displaySuffix bool   // a link whose text ends with " (destination)"
 }
 
 var textEscape = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
@@ -114,6 +115,9 @@ func opening(n *documentNode) string {
 		return "<a href=\"" + html.EscapeString(n.URL) + "\">"
 	case n.Kind == "ol" && *n.Start != 1:
 		return "<ol start=\"" + strconv.Itoa(*n.Start) + "\">"
+	case n.Style != "":
+		// Styles are fixed allowlisted constants, never input.
+		return "<" + n.Kind + " style=\"" + html.EscapeString(n.Style) + "\">"
 	default:
 		return "<" + n.Kind + ">"
 	}
@@ -134,9 +138,9 @@ func element(n *documentNode, part fragment) fragment {
 
 func wrap(tag string, part fragment) fragment { return element(&documentNode{Kind: tag}, part) }
 
-func containsLink(nodes []*documentNode) bool {
+func containsKind(nodes []*documentNode, kind string) bool {
 	for _, n := range nodes {
-		if n.Kind == "a" || containsLink(n.Children) {
+		if n.Kind == kind || containsKind(n.Children, kind) {
 			return true
 		}
 	}

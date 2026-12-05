@@ -71,6 +71,8 @@ class Conformance(unittest.TestCase):
                         f["input"],
                         f["target"],
                         policy=f.get("policy", "readable"),
+                        ai_draft=f.get("options", {}).get("aiDraft", False),
+                        table_mode=f.get("options", {}).get("tableMode", "auto"),
                     )
 
                 if f.get("error"):
@@ -78,6 +80,7 @@ class Conformance(unittest.TestCase):
                         run()
                 else:
                     r = run()
+                    self.assertEqual(bool(r.has_table), f.get("hasTable", False))
                     self.assertEqual(
                         (r.text, r.html, [d["code"] for d in r.diagnostics]),
                         (f["text"], f["html"], f["warnings"]),

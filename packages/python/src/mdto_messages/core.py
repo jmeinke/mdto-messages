@@ -10,6 +10,7 @@ from markdown_it import MarkdownIt
 from markdown_it.tree import SyntaxTreeNode
 from mdit_py_plugins.footnote import footnote_plugin
 
+from . import _draft
 from ._document import (
     _Document,
     _Node,
@@ -64,6 +65,38 @@ class Result:
             else "markers"
         )
 
+    @property
+    def has_table(self) -> bool | None:
+        """None unless ai_draft or a non-auto table_mode was requested.
+
+        A property rather than a field, so dataclasses.asdict(Result) is unchanged.
+        """
+        return None
+
+
+TableMode = Literal["auto", "cards", "code"]
+
+
+@dataclass(frozen=True)
+class DraftResult(Result):
+    """Result of an opted-in conversion (ai_draft or a non-auto table_mode).
+
+    has_table is True when the parsed document contains a real Markdown table.
+    Default conversions keep returning a plain Result, so its fields and
+    dataclasses.asdict() output stay unchanged.
+    """
+
+    has_table: bool = False
+
+
+def _validate_options(ai_draft: object, table_mode: object) -> None:
+    if type(ai_draft) is not bool:
+        raise ConversionError("INVALID_INPUT", "ai_draft must be a boolean.")
+    if not isinstance(table_mode, str) or table_mode not in get_args(TableMode):
+        raise ConversionError(
+            "INVALID_INPUT", "Expected table_mode auto, cards or code."
+        )
+
 
 @dataclass(frozen=True)
 class Fragment:
@@ -72,6 +105,8 @@ class Fragment:
     # Terminal URL, including any following sentence punctuation.
     trailing_web_url: str = ""
     starts_with_web_url: bool = False
+    # A link rendered as "label (url)" in a plain text target.
+    parenthesized_link: bool = False
 
     @property
     def html_units(self) -> int:
@@ -277,12 +312,23 @@ def _validate(
     return size
 
 
-def _parse(markdown: str) -> SyntaxTreeNode:
+def _parse(
+    markdown: str, ai_draft: bool = False, table_layout: bool = False
+) -> SyntaxTreeNode:
     parser = MarkdownIt(
         "commonmark",
         {"html": True, "maxNesting": 100, "strikethrough_single_tilde": True},
     ).enable(["table", "strikethrough"])
     parser.use(footnote_plugin, inline=False)
+    if ai_draft or table_layout:
+        parser.block.ruler.at(
+            "table", _draft.table_rule, {"alt": ["paragraph", "reference"]}
+        )
+    if ai_draft:
+        # Before "escape", so \( and \[ reach the rule with their backslashes.
+        # Code spans, autolinks and raw HTML start at other characters and
+        # are consumed by their own rules first.
+        parser.inline.ruler.before("escape", "draft_math", _draft.math_rule)
 
     def keep_unreferenced(state):
         # The upstream tail rule only emits definitions registered in this list.
@@ -302,8 +348,26 @@ def _parse(markdown: str) -> SyntaxTreeNode:
     return SyntaxTreeNode(parser.parse(markdown))
 
 
+_CELL_STYLE = "border:1px solid #d0d7de;padding:6px 10px;text-align:"
+_ALIGNMENTS = {
+    "text-align:left": "left",
+    "text-align:center": "center",
+    "text-align:right": "right",
+}
+
+
 class _Renderer:
-    def __init__(self, target: Target, policy: Policy, size: int):
+    def __init__(
+        self,
+        target: Target,
+        policy: Policy,
+        size: int,
+        ai_draft: bool = False,
+        table_mode: TableMode = "auto",
+    ):
+        self.ai_draft = ai_draft
+        self.table_mode = table_mode
+        self.saw_table = False
         self.target = target
         self.mobile_chat = target in ("whatsapp", "google-chat")
         self.policy = policy
@@ -342,24 +406,58 @@ class _Renderer:
             raise ConversionError(
                 "LIMIT", "Tables support up to 257 rows and 32 columns."
             )
+        if original := n.meta.get("original_rows"):
+            text = "\n".join(original)
+            if self.marker and re.search(r"[*_~`]", text):
+                self.warn("AMBIGUOUS_MARKER")
+            nodes = []
+            for i, line in enumerate(original):
+                if i:
+                    nodes.append(_Node("br"))
+                nodes.extend(text_nodes(line))
+            return Fragment(text, [_Node("p", nodes)])
+        self.saw_table = True
+        marker = self.marker
+        if self.table_mode == "code":
+            self.marker = None
         rows = [[self.visit(cell, depth + 3) for cell in row.children] for row in trs]
+        self.marker = marker
         header = rows[0]
-        if sum(len(c.text) for c in header) * (len(rows) - 1) > self.budget:
+        enhanced = self.ai_draft or self.table_mode != "auto"
+        label_rows = max(1, len(rows) - 1) if enhanced else len(rows) - 1
+        if sum(len(c.text) for c in header) * label_rows > self.budget:
             raise ConversionError("LIMIT", "Table labels exceed the output budget.")
+        if self.table_mode == "code":
+            return self.render_table_code(rows)
+        body_rows = rows[1:]
+        if enhanced and not body_rows:
+            # A header-only table becomes one labeled row of empty fields.
+            body_rows = [[_literal("") for _ in header]]
         cards = []
-        for row in rows[1:]:
+        card_nodes = []
+        for row in body_rows:
             fields = []
+            nodes: list[_Node] = []
             for i, (h, c) in enumerate(zip(header, row)):
                 label = h.text or f"Column {i + 1}"
                 if h.trailing_web_url:
                     label += " "
-                value = "—" if self.mobile_chat and not c.text else c.text
+                empty = not c.text and (self.mobile_chat or enhanced)
+                value = "—" if empty else c.text
                 fields.append(f"{label}: {value}")
+                if i:
+                    nodes.append(_Node("br"))
+                nodes.extend(text_nodes(label + ": "))
+                nodes.extend(text_nodes("—") if empty else c.nodes)
             cards.append(
                 "- " + " · ".join(fields) if self.mobile_chat else "\n".join(fields)
             )
+            card_nodes.append(_Node("p", nodes))
         separator = "\n" if self.mobile_chat else "\n\n"
         text = separator.join(cards) if cards else " | ".join(c.text for c in header)
+        if self.table_mode == "cards" and self.rich:
+            self.warn("TABLE_AS_ROWS")
+            return Fragment(text, card_nodes)
         if not self.rich or self.target == "slack":
             self.warn("TABLE_AS_ROWS")
             parts = []
@@ -369,8 +467,24 @@ class _Renderer:
                 parts.extend(text_nodes(line))
             return Fragment(text, [_Node("p", parts)])
 
+        styled = self.ai_draft and self.target == "email"
+        aligns = [
+            _ALIGNMENTS.get(str(cell.attrs.get("style", "")), "left")
+            for cell in trs[0].children
+        ]
+
         def row_node(row: list[Fragment], tag: str) -> _Node:
-            return _Node("tr", [_Node(tag, cell.nodes) for cell in row])
+            return _Node(
+                "tr",
+                [
+                    _Node(
+                        tag,
+                        cell.nodes,
+                        style=_CELL_STYLE + aligns[i] if styled else None,
+                    )
+                    for i, cell in enumerate(row)
+                ],
+            )
 
         return Fragment(
             text,
@@ -381,9 +495,34 @@ class _Renderer:
                         _Node("thead", [row_node(header, "th")]),
                         _Node("tbody", [row_node(row, "td") for row in rows[1:]]),
                     ],
+                    style="border-collapse:collapse" if styled else None,
                 )
             ],
         )
+
+    def render_table_code(self, rows: list[list[Fragment]]) -> Fragment:
+        self.warn("TABLE_AS_ROWS")
+        text = "\n".join(
+            " | ".join(
+                cell.text.replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ")
+                or "—"
+                for cell in row
+            )
+            for row in rows
+        )
+        if self.rich:
+            return Fragment(text, [_Node("pre", [_Node("code", text_nodes(text))])])
+        return Fragment(self.fence_block(text), [_Node("p", text_nodes(text))])
+
+    def fence_block(self, code: str) -> str:
+        """Fence block code natively, or indent it when a fence cannot hold it."""
+        if not self.marker or self.target == "threema":
+            self.warn("FORMAT_AS_TEXT")
+            return code
+        if "```" not in code:
+            return "```\n" + code + "\n```"
+        self.warn("FORMAT_AS_TEXT")
+        return "\n".join("    " + line for line in code.split("\n"))
 
     def render_node(self, n: SyntaxTreeNode, depth: int) -> Fragment:
         self.nodes += 1
@@ -406,11 +545,31 @@ class _Renderer:
             return _literal("")
         if kind == "footnote":
             label = f"[{n.meta['id'] + 1}] "
+            if (
+                self.ai_draft
+                and self.target == "email"
+                and content
+                and content[0].kind == "p"
+            ):
+                content[0].children = text_nodes(label) + content[0].children
+                return Fragment(label + text, [_Node("div", content)])
             return Fragment(label + text, [_Node("div", text_nodes(label) + content)])
         if kind == "footnote_block":
             return Fragment(text, content)
         if kind in ("root", "inline", "th", "td"):
             return fragment
+        if kind == "math_inline":
+            converted = (
+                None
+                if n.markup == "$" and re.fullmatch(r"[0-9.,]+", n.content)
+                else _draft.convert_math(n.content)
+            )
+            value = n.meta["raw"] if converted is None else converted
+            if self.marker and re.search(r"[*_~`]", value):
+                self.warn("AMBIGUOUS_MARKER")
+            return _literal(value)
+        if kind == "text" and self.ai_draft:
+            return self.render_draft_text(n.content.replace("\f", "�"))
         if kind in ("text", "html_block", "html_inline"):
             if kind != "text":
                 self.warn("RAW_HTML_LITERAL")
@@ -439,9 +598,79 @@ class _Renderer:
             return Fragment(text, content)
         return self.render_styled(n, fragment)
 
+    def render_draft_text(self, value: str) -> Fragment:
+        """Rewrite prose only: citations and bare HTTP URLs. Never code or HTML."""
+        value = _draft.replace_citations(value)
+        pieces: list[str] = []
+        nodes: list[_Node] = []
+        last = 0
+        for start, end, url in _draft.bare_urls(value):
+            if _normalize_link(url) is None:
+                continue
+            clean = _draft.strip_tracking(url)
+            href = _normalize_link(clean)
+            if href is None:
+                clean, href = url, _normalize_link(url)
+            prefix = value[last:start]
+            pieces += [prefix, clean]
+            if self.target == "email":
+                nodes += text_nodes(prefix) + [_Node("a", text_nodes(clean), url=href)]
+            last = end
+        pieces.append(value[last:])
+        text = "".join(pieces)
+        if self.target == "email":
+            nodes += text_nodes(value[last:])
+        else:
+            nodes = text_nodes(text)
+        if self.marker and re.search(r"[*_~`]", text):
+            self.warn("AMBIGUOUS_MARKER")
+        return Fragment(text, nodes)
+
+    def apply_callout(self, n: SyntaxTreeNode, text: str, content: list[_Node]):
+        """Turn a leading GitHub [!NOTE] marker of a quote into "Note: …"."""
+        first = n.children[0] if n.children else None
+        if not (
+            first
+            and first.type == "paragraph"
+            and first.children
+            and first.children[0].children
+            and first.children[0].children[0].type == "text"
+            and _draft.callout(first.children[0].children[0].content)
+        ):
+            return text, content
+        match = _draft.callout(text)
+        if not match:
+            return text, content
+        label = match[1].capitalize() + ":"
+
+        def relabel(rest: str) -> str:
+            if rest.startswith("\n") and not rest.startswith("\n\n"):
+                rest = rest[1:]
+            return label + (" " + rest if rest and rest[0] != "\n" else rest)
+
+        text = relabel(text[match.end() :])
+        para = content[0] if content and content[0].kind == "p" else None
+        if para and para.children and para.children[0].kind == "text":
+            head = para.children[0]
+            node_match = _draft.callout(head.text or "")
+            if node_match:
+                rest = (head.text or "")[node_match.end() :]
+                siblings = para.children[1:]
+                # Drop the softbreak after a marker on its own line.
+                if not rest and siblings and siblings[0].text == "\n":
+                    siblings = siblings[1:]
+                if rest:
+                    head.text = label + " " + rest
+                else:
+                    head.text = label + (" " if siblings else "")
+                para.children = [head, *siblings]
+        return text, content
+
     def render_styled(self, n: SyntaxTreeNode, fragment: Fragment) -> Fragment:
         text, content = fragment.text, fragment.nodes
         kind = n.type
+        if kind == "blockquote" and self.ai_draft:
+            text, content = self.apply_callout(n, text, content)
         tag = {
             "heading": n.tag,
             "paragraph": "p",
@@ -456,10 +685,17 @@ class _Renderer:
             ):
                 self.warn("FORMAT_AS_TEXT")
             if not self.rich and kind == "blockquote":
-                if self.target in ("whatsapp", "google-chat", "discord", "telegram"):
-                    text = "\n".join("> " + line for line in text.split("\n"))
-                else:
+                native_quote = self.target in (
+                    "whatsapp",
+                    "google-chat",
+                    "discord",
+                    "telegram",
+                )
+                if not native_quote:
                     self.warn("FORMAT_AS_TEXT")
+                if self.ai_draft or native_quote:
+                    # Nested quotes accumulate one "> " per level.
+                    text = "\n".join("> " + line for line in text.split("\n"))
             if self.marker:
                 punctuation = {
                     "strong": self.marker,
@@ -476,7 +712,14 @@ class _Renderer:
                     if kind == "heading" and n.children
                     else []
                 )
-                if punctuation and inline_kinds != ["strong"]:
+                # Wrapping a heading around bold text would nest identical
+                # markers ("**Bold* rest*"); drafts keep the inner bold only.
+                nested_bold = inline_kinds == ["strong"] or (
+                    self.ai_draft
+                    and kind == "heading"
+                    and any(child.type == "strong" for child in n.walk())
+                )
+                if punctuation and not nested_bold:
                     text = _style_text(text, punctuation, fragment.trailing_web_url)
             return Fragment(
                 text,
@@ -492,7 +735,9 @@ class _Renderer:
         code = n.content if kind == "code_inline" else n.content.removesuffix("\n")
         body = _Node("code", text_nodes(code))
         rendered = code
-        if not self.rich:
+        if not self.rich and self.ai_draft:
+            rendered = self.draft_code(code, inline=kind == "code_inline")
+        elif not self.rich:
             if self.marker and self.target != "threema" and "`" not in code:
                 fence = (
                     "```" if kind != "code_inline" or self.target == "viber" else "`"
@@ -503,6 +748,24 @@ class _Renderer:
         return Fragment(
             rendered, [body] if kind == "code_inline" else [_Node("pre", [body])]
         )
+
+    def draft_code(self, code: str, *, inline: bool) -> str:
+        """Choose the native chat fence that can hold the literal code unchanged."""
+        if not self.marker or self.target == "threema":
+            self.warn("FORMAT_AS_TEXT")
+            return code
+        if not inline:
+            return self.fence_block(code)
+        if "`" not in code:
+            return (
+                ("```" if self.target == "viber" else "`")
+                + code
+                + ("```" if self.target == "viber" else "`")
+            )
+        if "```" not in code and not code.startswith("`") and not code.endswith("`"):
+            return "```" + code + "```"
+        self.warn("FORMAT_AS_TEXT")
+        return code
 
     def render_link(self, n: SyntaxTreeNode, fragment: Fragment) -> Fragment:
         text, content = fragment.text, fragment.nodes
@@ -518,35 +781,52 @@ class _Renderer:
             return Fragment(
                 text, content, fragment.trailing_web_url, fragment.starts_with_web_url
             )
+        authored = (url, normalized)
+        if self.ai_draft:
+            stripped = _draft.strip_tracking(url)
+            stripped_normalized = _normalize_link(stripped)
+            if stripped_normalized is not None:
+                authored += (stripped, stripped_normalized)
+                url, normalized = stripped, stripped_normalized
         display = _display_link(url, normalized)
-        if not text or text in (url, normalized):
+        if not text or text in authored:
             text, content = display, text_nodes(display)
         web = self.mobile_chat and normalized.lower().startswith(("http:", "https:"))
         if web and len(content) == 1 and content[0].kind == "text":
             host = re.split(r"[:/?#]", display.split("://", 1)[1], maxsplit=1)[0]
             if host.translate(_ASCII_LOWER) == text.translate(_ASCII_LOWER):
                 text = display
+        parenthesized = False
         if text != display:
             if web:
                 text += (" : " if fragment.trailing_web_url else ": ") + display
             else:
                 text = f"{text} ({display})"
+                parenthesized = not self.rich
         return Fragment(
             text,
             [_Node("a", content, url=normalized)],
             display if web else "",
             web and (text == display or fragment.starts_with_web_url),
+            parenthesized,
         )
 
-    @staticmethod
     def render_list(
-        n: SyntaxTreeNode, children: list[Fragment], content: list[_Node]
+        self, n: SyntaxTreeNode, children: list[Fragment], content: list[_Node]
     ) -> Fragment:
         kind = n.type
         ordered = kind == "ordered_list"
         start = int(n.attrs.get("start", 1))
+
+        def number(i: int) -> int:
+            # Drafts keep authored numbers such as "1." followed by "10.".
+            info = n.children[i].info if i < len(n.children) else ""
+            if self.ai_draft and info.isascii() and info.isdigit():
+                return int(info)
+            return start + i
+
         lines = [
-            (f"{start + i}. " if ordered else "- ") + c.text.replace("\n", "\n  ")
+            (f"{number(i)}. " if ordered else "- ") + c.text.replace("\n", "\n  ")
             for i, c in enumerate(children)
         ]
         tag = "ol" if ordered else "ul"
@@ -581,19 +861,47 @@ class _Renderer:
                     text = mark + text[task.end() :]
         return Fragment(text, [_Node("li", content)])
 
+    @staticmethod
+    def flatten_link_parentheses(
+        nodes: list[SyntaxTreeNode], children: list[Fragment]
+    ) -> None:
+        """Render "([label](url))" as "label (url)", not "(label (url))".
+
+        Only parentheses that enclose nothing but the link are redundant;
+        any other grouping such as "(see [label](url))" is kept.
+        """
+        for i in range(1, len(children) - 1):
+            before, link, after = children[i - 1], children[i], children[i + 1]
+            if (
+                link.parenthesized_link
+                and nodes[i].type == "link"
+                and nodes[i - 1].type == nodes[i + 1].type == "text"
+                and re.search(r"(?:^|\s)\($", before.text)
+                and after.text.startswith(")")
+            ):
+                children[i - 1] = _literal(before.text[:-1])
+                children[i + 1] = _literal(after.text[1:])
+
     def render_children(self, n: SyntaxTreeNode, depth: int):
         kind = n.type
         nodes_in_block = n.children
         if kind == "footnote":
             # After a list or quote, the parser appends backlinks as block siblings.
             nodes_in_block = [c for c in nodes_in_block if c.type != "footnote_anchor"]
-        children = [self.visit(c, depth + 1) for c in nodes_in_block]
-        if self.target == "whatsapp":
-            for i, part in enumerate(children):
-                if _numeric_emphasis(nodes_in_block, i):
-                    children[i] = _literal(
-                        "*" + nodes_in_block[i].children[0].content + "*"
-                    )
+        children = []
+        for i, child in enumerate(nodes_in_block):
+            if (self.ai_draft or self.target == "whatsapp") and _numeric_emphasis(
+                nodes_in_block, i
+            ):
+                if self.ai_draft and self.marker and self.target != "whatsapp":
+                    self.warn("AMBIGUOUS_MARKER")
+                elif not self.ai_draft:
+                    self.visit(child, depth + 1)
+                children.append(_literal("*" + child.children[0].content + "*"))
+            else:
+                children.append(self.visit(child, depth + 1))
+        if self.ai_draft and kind == "inline":
+            self.flatten_link_parentheses(nodes_in_block, children)
 
         sep = (
             ("\n" if self.policy == "compact" else "\n\n")
@@ -621,12 +929,21 @@ class _Renderer:
 
 
 def _render(
-    markdown: str, target: Target, *, policy: Policy, max_input_length: int
-) -> tuple[Fragment, list[str]]:
+    markdown: str,
+    target: Target,
+    *,
+    policy: Policy,
+    max_input_length: int,
+    ai_draft: bool = False,
+    table_mode: TableMode = "auto",
+) -> tuple[Fragment, list[str], bool]:
     size = _validate(markdown, target, policy, max_input_length)
-    renderer = _Renderer(target, policy, size)
+    _validate_options(ai_draft, table_mode)
+    renderer = _Renderer(target, policy, size, ai_draft, table_mode)
     try:
-        result = renderer.visit(_parse(markdown.removeprefix("\ufeff")), 0)
+        result = renderer.visit(
+            _parse(markdown.removeprefix("\ufeff"), ai_draft, table_mode != "auto"), 0
+        )
     except RecursionError:
         raise ConversionError("LIMIT", "Markdown exceeds the nesting limit.") from None
     if (
@@ -636,7 +953,7 @@ def _render(
         raise ConversionError(
             "LIMIT", f"Output exceeds {renderer.budget} UTF-16 units."
         )
-    return result, sorted(renderer.warnings)
+    return result, sorted(renderer.warnings), renderer.saw_table
 
 
 def convert(
@@ -645,24 +962,41 @@ def convert(
     *,
     policy: Policy = "readable",
     max_input_length: int = 32768,
+    ai_draft: bool = False,
+    table_mode: TableMode = "auto",
 ) -> Result:
-    """Render one complete draft. Length bounds count UTF-16 code units."""
-    value, warnings = _render(
-        markdown, target, policy=policy, max_input_length=max_input_length
+    """Render one complete draft. Length bounds count UTF-16 code units.
+
+    ai_draft opts into AI draft cleanup: math, citations, tracking parameters,
+    native chat fences and draft-friendly quotes, lists and tables.
+    table_mode "cards" forces labeled rows and "code" a pipe-separated code
+    block; "auto" keeps each target's native table rendering. Opting into
+    either returns a DraftResult with has_table.
+    """
+    value, warnings, saw_table = _render(
+        markdown,
+        target,
+        policy=policy,
+        max_input_length=max_input_length,
+        ai_draft=ai_draft,
+        table_mode=table_mode,
     )
-    return Result(
+    fields = (
         target,
         value.text,
         value.html if target in _RICH_TARGETS else None,
         _diagnostics(warnings),
     )
+    if ai_draft or table_mode != "auto":
+        return DraftResult(*fields, has_table=saw_table)
+    return Result(*fields)
 
 
 def _parse_document(
     markdown: str, *, policy: Policy = "readable", max_input_length: int = 32768
 ) -> _Document:
     """Project a Markdown syntax tree directly onto the versioned semantic document."""
-    value, warnings = _render(
+    value, warnings, _ = _render(
         markdown, "html", policy=policy, max_input_length=max_input_length
     )
     return _Document(_Node("document", normalize_nodes(value.nodes)), tuple(warnings))

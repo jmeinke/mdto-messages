@@ -38,12 +38,13 @@ const profiles = JSON.parse(
 );
 for (const f of profiles)
   test(f.name, () => {
-    const run = () => convert(f.input, f.target, { policy: f.policy });
+    const run = () => convert(f.input, f.target, { policy: f.policy, ...f.options });
     if (f.error) {
       assert.throws(run, { code: f.error });
       return;
     }
     const r = run();
+    assert.equal(Boolean(r.hasTable), Boolean(f.hasTable));
     assert.equal(r.text, f.text);
     assert.equal(r.html ?? null, f.html);
     assert.deepEqual(

@@ -405,5 +405,109 @@
     "text": "A: https://example.org/path.! B: https://example.org\nC: https://example.org, D: https://example.org end. E: https://example.org",
     "html": null,
     "warnings": []
+  },
+  {
+    "name": "AI draft Unicode math",
+    "input": "$x^2$ and $x \\to y \\approx 2$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "text": "x² and x → y ≈ 2",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft unknown formula is literal",
+    "input": "$$\\int_0^1 x^2 \\, dx$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "text": "$$\\int_0^1 x^2 \\, dx$$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft digit multiplication",
+    "input": "2*3*4",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "text": "2*3*4",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft literal code math",
+    "input": "`$x^2$`",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "text": "$x^2$",
+    "html": null,
+    "warnings": [
+      "FORMAT_AS_TEXT"
+    ]
+  },
+  {
+    "name": "AI draft source marker",
+    "input": "Fact【4†source】.",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "text": "Fact[4].",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft authored numbering",
+    "input": "1. First\n10. Tenth",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "text": "1. First\n10. Tenth",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft functional query and fragment",
+    "input": "[Docs](https://example.org/a_b?utm_source=chatgpt.com&id=7#part)",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "text": "Docs (https://example.org/a_b?id=7#part)",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft signed URL",
+    "input": "[Docs](https://example.org/a?sig=AB&utm_source=test#part)",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "text": "Docs (https://example.org/a?sig=AB&utm_source=test#part)",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft table detected",
+    "input": "| A | B |\n|---|---|\n| 1 | |",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": true,
+    "text": "A: 1\nB: —",
+    "html": null,
+    "warnings": [
+      "TABLE_AS_ROWS"
+    ]
   }
 ]

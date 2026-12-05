@@ -41,6 +41,18 @@ Blank API drafts return no messages and an EMPTY_MESSAGE diagnostic under the re
 
 TypeScript infers the message body from the target literal. Go callers can inspect a concrete body with a type switch on `batch.Messages[i]`. Python's `to_messages` overloads expose the target's body type to type checkers. Conversion results and message batches expose full `diagnostics` records.
 
+## AI-generated composer drafts
+
+For Markdown pasted from an AI assistant, enable the draft profile explicitly. Existing calls keep the standard Markdown dialect and output. This option is intended for the composer conversion command.
+
+| TypeScript | Python | Go |
+| --- | --- | --- |
+| `convert(markdown, "whatsapp", { aiDraft: true })` | `convert(markdown, "whatsapp", ai_draft=True)` | `mdto.ConvertWith(markdown, mdto.WhatsApp, mdto.Options{AIDraft: true})` |
+
+The profile preserves multiplication in digit expressions and represents simple delimited formulas as Unicode text. Unknown expressions retain their original delimiters and notation. Code blocks and code spans keep the literal source. Numbered source markers use square brackets. Common campaign parameters are removed from unsigned HTTP links while functional parameters and fragments are retained. For byte-exact links, use the standard conversion profile.
+
+Use `tableMode` (`table_mode` in Python, `TableMode` in Go) to choose `auto`, `cards` or `code`. The default chooses the destination format, including native HTML tables for email. Cards associate each value with its column label. Code renders the header and data rows line by line. An AI draft or an explicitly selected layout reports `hasTable` (`has_table`, `HasTable`) for parsed tables, so interfaces can offer the switch after conversion. A malformed pipe-separated paragraph remains ordinary Markdown text.
+
 ## Known limitations
 
 The shared fixtures define the common subset of the native parsers. They cover Unicode and link safety, lists, tables, footnotes, loss reporting, and splitting. Parsers may tokenize malformed Markdown differently. Strict mode covers recognized losses and does not guarantee exact formatting after delivery. Some composer styles depend on surrounding characters; for example, `2*3*4` is valid CommonMark emphasis. WhatsApp drafts preserve digit-delimited multiplication. Use a code span for literal expressions across all destinations.

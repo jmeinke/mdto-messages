@@ -4,6 +4,8 @@ Use rich-text blocks for structured messages. The batch keeps lists, quotations 
 
 For `**Ship** today`, the first block has type `rich_text` and contains a bold run for `Ship`.
 
+To paste into the Slack composer, [format a Slack draft](https://mdtochat.com/slack).
+
 ## TypeScript
 
 ```ts

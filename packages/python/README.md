@@ -30,4 +30,4 @@ Both functions accept keyword-only `policy` and `max_input_length`. The default 
 
 Catch `ConversionError` and check `exc.code`: `INVALID_INPUT` denotes invalid Markdown input or options, `UNKNOWN_TARGET` an unsupported target, `LIMIT` an exceeded resource or payload bound, and `LOSS` an adjustment that strict policy rejects.
 
-Try the browser tools for [chat drafts](https://mdtochat.com), [email](https://mdtoemail.com), and [plain text](https://mdtoplaintext.com).
+Try the [WhatsApp draft formatter](https://mdtochat.com/whatsapp) with the input from the Python example. Browser tools are also available for [email](https://mdtoemail.com) and [plain text](https://mdtoplaintext.com).

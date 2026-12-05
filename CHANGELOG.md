@@ -2,7 +2,7 @@
 
 This project follows Semantic Versioning. During 0.x, a minor version may change the public contract. Patch versions preserve public signatures. Where a supported interface is replaced, the release notes will name its replacement and the first version containing it.
 
-## Unreleased
+## [0.5.0](https://github.com/jmeinke/mdto-messages/releases/tag/v0.5.0) - 2026-12-05
 
 - AI drafts render more mathematical notation in plain text, including decimal commas, floor brackets and the bounded sum in the 37% stopping-rule example.
 - Text-only draft targets stack table fields on separate lines in AI draft mode or explicit cards mode. A bold textual first cell can serve as the card title. Unordered tasks in text-only AI drafts use the checkbox as their bullet. Default conversion and rich targets retain their existing layouts.

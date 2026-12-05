@@ -15,6 +15,8 @@ npm install mdto-messages
 | Telegram Bot API | Text `Ship today` and a bold entity at offset 0, length 4 |
 | Plain text | `Ship today` |
 
+Try the draft formatters for [WhatsApp](https://mdtochat.com/whatsapp) and [Google Chat](https://mdtochat.com/google-chat) in your browser.
+
 ## Choose an operation
 
 Use `convert(markdown, target)` for a **draft**. Targets are `plaintext`, `html`, `email`, `whatsapp`, `threema`, `signal`, `viber`, `google-chat`, `discord`, `telegram`, `teams` and `slack`. For email, use both the returned `text` and `html` to build a multipart message.

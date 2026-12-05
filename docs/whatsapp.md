@@ -4,6 +4,8 @@ Paste a converted draft into WhatsApp when an LLM returns double asterisks aroun
 
 For `**Ship** today`, the draft contains `*Ship* today`.
 
+[Try the WhatsApp draft in your browser](https://mdtochat.com/whatsapp).
+
 ## TypeScript
 
 ```ts

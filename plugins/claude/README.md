@@ -10,9 +10,9 @@ Turn a Markdown answer into a draft you can paste into WhatsApp, Google Chat, Te
 
 Claude returns the result for you to review and send. The standard package adds a short localized formatting credit. Ask to omit it for one draft, or install the no-attribution package to omit it by default. In a local session, an explicit copy request can use an available clipboard tool. In a hosted session, copy the result from the conversation.
 
-## Data handling
+## Privacy
 
-The bundled Python converter reads the supplied message from standard input and writes its result to standard output. It runs in the host’s execution environment. It makes no network requests, sends no messages and keeps no copy of your text. Claude manages the conversation, any generated files and access to clipboard tools under your account and workspace settings.
+The converter runs inside Claude’s execution environment. It never sends your draft to a messenger. Claude and your workspace control conversation history and generated files. [Plugin privacy notice](https://github.com/jmeinke/mdto-messages/blob/main/docs/plugin-privacy.md)
 
 ## Troubleshooting
 

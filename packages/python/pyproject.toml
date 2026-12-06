@@ -13,7 +13,7 @@ description = "Format LLM Markdown for WhatsApp, Google Chat, Telegram, Slack, D
 authors = [{ name = "Jerome Meinke" }]
 keywords = [
     "markdown", "markdown-converter", "chatbot", "llm", "ai", "agent",
-    "whatsapp", "telegram", "telegram-bot", "telegram-entities", "slack", "block-kit",
+    "whatsapp", "google-chat", "telegram", "telegram-bot", "telegram-entities", "slack", "block-kit",
     "discord", "microsoft-teams", "threema", "viber", "signal", "html-email",
 ]
 classifiers = [

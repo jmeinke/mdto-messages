@@ -18,6 +18,8 @@ Before declaring 1.0, document which public signatures, payload shapes, diagnost
 4. Dispatch `publish.yml` at the tag for npm and for PyPI. Approve the corresponding GitHub environments. The npm dispatch first attaches the two CycloneDX inventories, both standalone skill ZIPs, the four directory plugin ZIPs and the matching ZIP checksum files to the draft. If a post-publication check fails, check whether the registry already serves the version before retrying.
 5. Install the exact published version in fresh npm, Python and Go projects and convert a sample message. Check npm provenance, PyPI file attestations and the assets on the draft GitHub Release. Download both skill editions and their matching checksums, verify the digests, and run a draft from each extracted ZIP before publishing. Verify the four plugin packages using the [directory release guide](plugin-directories.md#reproduce-the-packages). Publish the GitHub Release. Refresh any version-specific website guides.
 
+After a target or package description changes, compare the live npm and PyPI summaries and keywords with the release manifests. Check the GitHub repository’s About description separately in repository settings. Socket displays metadata from the published npm package and can refresh later.
+
 ## Release candidates
 
 Use a tag such as `v0.2.0-rc.1` with npm version `0.2.0-rc.1` and Python version `0.2.0rc1`. Follow the same draft and dispatch sequence. npm release candidates receive the `next` dist-tag.

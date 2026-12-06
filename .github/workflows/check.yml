@@ -62,16 +62,8 @@ jobs:
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
         with:
           version: "0.10.6"
-      - name: Check package versions agree
-        run: |
-          python - <<'PYTHON'
-          import json, tomllib
-          from pathlib import Path
-          npm = json.loads(Path("package.json").read_text())["version"]
-          python = tomllib.loads(Path("packages/python/pyproject.toml").read_text())["project"]["version"]
-          if npm.replace("-rc.", "rc") != python:
-              raise SystemExit(f"Package versions differ: npm {npm}, Python {python}")
-          PYTHON
+      - name: Check public package metadata
+        run: python scripts/check-package-metadata.py
       - run: npm ci --ignore-scripts && npm test && npm pack --dry-run --ignore-scripts
       - run: npm run build:example
       - run: npm audit --audit-level=high

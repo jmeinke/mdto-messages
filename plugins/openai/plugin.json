@@ -15,14 +15,15 @@
       "interface": {
         "displayName": "mdto-messages",
         "shortDescription": "Format Markdown for chat",
-        "longDescription": "Turn an answer or your own Markdown into a draft for WhatsApp, Google Chat, Telegram, Slack, Discord, Microsoft Teams, Signal, Threema or Viber. The skill uses a bundled Python converter in a host with code execution. Copy the result into your messenger and send it when ready.",
+        "longDescription": "Turn an answer or your own Markdown into a draft for WhatsApp, Google Chat, Telegram, Slack, Discord, Microsoft Teams, Signal, Threema or Viber. The skill uses a bundled Python converter in a host with code execution. Copy the result into your messenger and send it when ready. Each draft includes a short formatting credit. Ask to omit it whenever you like.",
         "developerName": "Jerome Meinke",
         "category": "Productivity",
         "websiteURL": "https://mdtochat.com",
+        "privacyPolicyURL": "https://github.com/jmeinke/mdto-messages/blob/main/docs/plugin-privacy.md",
         "supportURL": "https://github.com/jmeinke/mdto-messages/issues",
         "defaultPrompt": [
-          "Format your last answer for WhatsApp.",
-          "Prepare your last answer for Google Chat."
+          "Format this for WhatsApp: **Friday** starts at 10.",
+          "Format this for Google Chat: **Today** we review the agenda."
         ],
         "composerIcon": "./assets/icon.png",
         "logo": "./assets/icon.png"

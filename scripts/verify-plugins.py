@@ -28,11 +28,19 @@ def verify_package(package, platform, version, skill):
         expected = {manifest_path, "LICENSE"} | set(skill)
         if platform == "claude":
             expected.add("README.md")
+            listing = manifest
+            listing_fields = ("name", "description", "privacyPolicyUrl", "supportUrl", "documentationUrl")
             icons = [manifest["icon"]]
         else:
             interface = manifest["extensions"]["com.openai"]["interface"]
+            listing = interface
+            listing_fields = ("displayName", "shortDescription", "longDescription", "developerName",
+                              "category", "privacyPolicyURL", "supportURL")
             icons = [interface["composerIcon"], interface["logo"]]
             icons += [interface[key] for key in ("composerIconDark", "logoDark") if key in interface]
+        for field in listing_fields:
+            if not isinstance(listing.get(field), str) or not listing[field].strip():
+                raise ValueError(f"Missing {platform} listing field: {field}")
         for icon in icons:
             asset = icon.removeprefix("./")
             if not asset.startswith("assets/"):

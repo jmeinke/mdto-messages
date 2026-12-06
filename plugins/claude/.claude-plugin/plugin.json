@@ -9,7 +9,7 @@
   "homepage": "https://mdtochat.com",
   "documentationUrl": "https://github.com/jmeinke/mdto-messages/tree/main/plugins/claude",
   "supportUrl": "https://github.com/jmeinke/mdto-messages/issues",
-  "privacyPolicyUrl": "https://github.com/jmeinke/mdto-messages/tree/main/plugins/claude#data-handling",
+  "privacyPolicyUrl": "https://github.com/jmeinke/mdto-messages/blob/main/docs/plugin-privacy.md",
   "repository": "https://github.com/jmeinke/mdto-messages",
   "license": "MIT",
   "icon": "./assets/icon.png",

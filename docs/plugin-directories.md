@@ -14,7 +14,7 @@ python3 scripts/build-plugins.py "$skill" dist/plugins
 uv run --no-project --python 3.10 python -I scripts/verify-plugins.py "$skill" dist/plugins
 ```
 
-The existing tagged release workflow attaches the verified ZIPs and checksums to the draft GitHub Release. Use a fresh release version for distribution. Keep the standalone skill ZIP for local skill installs and manual skill uploads.
+Use an LF checkout, as in CI, to reproduce its checksums. The npm path of the existing tagged release workflow attaches the verified ZIPs and checksums to the draft GitHub Release. Use a fresh release version for distribution. Keep the standalone skill ZIP for local skill installs and manual skill uploads.
 
 ## Prepare a directory submission
 
@@ -23,8 +23,10 @@ The existing tagged release workflow attaches the verified ZIPs and checksums to
 | Claude | `mdto-messages-claude-plugin-v<VERSION>.zip` | Extract the contents, including the hidden `.claude-plugin/` directory, onto a dedicated distribution branch of this repository, with the manifest at the repository root. Check the bundle in a fresh clone, then select that repository and branch in the Claude directory submission portal. The source branch contains build templates; the distribution branch must contain the complete extracted bundle. |
 | ChatGPT and Codex | `mdto-messages-openai-plugin-v<VERSION>.zip` | Upload this inner ZIP as a skills-only plugin under the intended verified developer identity in the OpenAI Plugins dashboard. The ZIP has its manifest at the root. |
 
+Before submission, check that the public documentation, plugin privacy notice and support links in the manifests resolve after merging the stacked changes.
+
 For a hosted smoke test, open a fresh chat after installation, give it a sample answer, then ask “Format your last answer for WhatsApp.” Check that it invokes the converter, preserves the message and returns a copyable draft. Repeat with Google Chat. Confirm ordinary conversation does not trigger a conversion. Test updating and removing the installation on each host. Local package checks and directory review are separate from this hosted test.
 
-For an update, generate both packages from the same new library release. Update the distribution branch with the complete Claude bundle, including the vendored runtime. Upload the new OpenAI ZIP as a version of the existing plugin. Verify the listing and installation in each host before adding its public link to the website.
+For an update, generate both packages from the same new library release. On the dedicated distribution branch, replace the previous plugin tree in full and compare it with a fresh extraction of the new Claude ZIP. Removed or renamed runtime files must disappear from the tracked tree. Upload the new OpenAI ZIP as a version of the existing plugin. Verify the listing and installation in each host before adding its public link to the website.
 
 [Claude directory submission](https://claude.com/docs/plugins/submit) · [OpenAI package format](https://developers.openai.com/plugins/build/plugins) · [OpenAI directory submission](https://developers.openai.com/plugins/deploy/submission)

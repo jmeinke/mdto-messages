@@ -7,6 +7,8 @@ import stat
 import zipfile
 from pathlib import Path, PurePosixPath
 
+from distribution_archive import write_archive
+
 ROOT = Path(__file__).resolve().parents[1]
 MANIFESTS = {"claude": ".claude-plugin/plugin.json", "openai": "plugin.json"}
 
@@ -33,18 +35,6 @@ def read_skill(path, version):
     return files
 
 
-def write_package(path, files):
-    with zipfile.ZipFile(path, "w") as archive:
-        for name, data in sorted(files.items()):
-            # Fixed Unix permissions and timestamp match the reproducible portable ZIP.
-            entry = zipfile.ZipInfo(name)
-            entry.create_system = 3
-            entry.external_attr = 0o100644 << 16
-            archive.writestr(entry, data)
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    path.with_suffix(".zip.sha256").write_text(f"{digest}  {path.name}\n", encoding="ascii")
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("skill_zip", type=Path)
@@ -68,7 +58,7 @@ def main():
         if readme.exists():
             files["README.md"] = readme.read_bytes()
         package = args.outdir / f"mdto-messages-{platform}-plugin-v{version}.zip"
-        write_package(package, files)
+        write_archive(package, sorted(files.items()))
         print(package)
 
 

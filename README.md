@@ -17,6 +17,10 @@ Render an LLM’s Markdown response for the chat app or email editor where someo
 
 The [WhatsApp converter](https://mdtochat.com/whatsapp), [Google Chat converter](https://mdtochat.com/google-chat), [email converter](https://mdtoemail.com) and [plain-text converter](https://mdtoplaintext.com) use the TypeScript library in your browser. Paste Markdown into the converter and copy the formatted draft.
 
+## Use it as an agent skill
+
+Ask “Format your last answer for WhatsApp” to get a copyable draft. The skill supports nine messengers, with rich paste for Slack and Teams. [Install, update or choose the edition without a credit](docs/agent-skill.md).
+
 ## Get started
 
 Choose the package for your application. Each implementation runs locally.
@@ -112,7 +116,7 @@ Composer behavior varies by app and version. The repository tests output and req
 
 Node 20.19 and Python 3.10 are compatibility floors for existing applications. CI also exercises Node 24 and Python 3.12, 3.13 and 3.14. For a new deployment, choose a runtime receiving security updates from its provider.
 
-Median conversion time for the 4,640-byte workload was 0.375 ms in TypeScript, 0.266 ms in Go and 3.696 ms in Python on an Apple M5 Max. The full 0.3.0 browser ESM bundle measures 104.7 KiB minified and 37.9 KiB gzipped. Node.js and bundled browser ESM are tested; Bun, Deno and edge workers are outside the CI matrix. [Workload and measurements](docs/benchmarks/README.md)
+CI covers Node.js and bundled browser ESM. Bun, Deno and edge workers are outside the CI matrix.
 
 Before 1.0, we plan to verify representative drafts in the receiving apps and document which output details consumers can rely on across releases. We will group planned changes to rendered output into minor releases and reserve patches for corrections to existing behavior.
 

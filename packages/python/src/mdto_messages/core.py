@@ -365,7 +365,9 @@ class _Renderer:
         size: int,
         ai_draft: bool = False,
         table_mode: TableMode = "auto",
+        language: str = "en",
     ):
+        self.language = language
         self.ai_draft = ai_draft
         self.table_mode = table_mode
         self.saw_table = False
@@ -662,6 +664,8 @@ class _Renderer:
         if not match:
             return text, content
         label = match[1].capitalize() + ":"
+        if label == "Tip:" and self.language == "de":
+            label = "Tipp:"
 
         def relabel(rest: str) -> str:
             if rest.startswith("\n") and not rest.startswith("\n\n"):
@@ -960,10 +964,14 @@ def _render(
     max_input_length: int,
     ai_draft: bool = False,
     table_mode: TableMode = "auto",
+    language: str = "en",
 ) -> tuple[Fragment, list[str], bool]:
     size = _validate(markdown, target, policy, max_input_length)
     _validate_options(ai_draft, table_mode)
-    renderer = _Renderer(target, policy, size, ai_draft, table_mode)
+    if not isinstance(language, str):
+        raise ConversionError("INVALID_INPUT", "Expected a message language tag.")
+    primary_language = language.lower().replace("_", "-").split("-", 1)[0]
+    renderer = _Renderer(target, policy, size, ai_draft, table_mode, primary_language)
     try:
         result = renderer.visit(
             _parse(markdown.removeprefix("\ufeff"), ai_draft, table_mode != "auto"), 0
@@ -988,6 +996,7 @@ def convert(
     max_input_length: int = 32768,
     ai_draft: bool = False,
     table_mode: TableMode = "auto",
+    language: str = "en",
 ) -> Result:
     """Render one complete draft. Length bounds count UTF-16 code units.
 
@@ -995,7 +1004,8 @@ def convert(
     native chat fences and draft-friendly quotes, lists and tables.
     table_mode "cards" forces labeled rows and "code" a pipe-separated code
     block; "auto" keeps each target's native table rendering. Opting into
-    either returns a DraftResult with has_table.
+    either returns a DraftResult with has_table. The optional language tag
+    selects the German [!TIP] label for German drafts; English is the default.
     """
     value, warnings, saw_table = _render(
         markdown,
@@ -1004,6 +1014,7 @@ def convert(
         max_input_length=max_input_length,
         ai_draft=ai_draft,
         table_mode=table_mode,
+        language=language,
     )
     fields = (
         target,

@@ -97,6 +97,23 @@ jobs:
       - run: |
           uv run --project packages/python --frozen --with jsonschema==4.25.1 python scripts/differential.py --schema
           bash scripts/release-inventories.sh
+      - name: Build and verify the portable Agent Skill
+        run: |
+          out="$RUNNER_TEMP/skill"
+          uv run --project packages/python --locked python scripts/build-skill.py "$out"
+          bash scripts/verify-skill.sh "$out"
+      - name: Downloadable skill preview
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mdto-messages-skill
+          path: ${{ runner.temp }}/skill/mdto-messages-skill-v*.zip*
+          if-no-files-found: error
+      - name: Downloadable skill preview without attribution
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mdto-messages-skill-no-attribution
+          path: ${{ runner.temp }}/skill/mdto-messages-skill-no-attribution-v*.zip*
+          if-no-files-found: error
       - name: Verify Slack SDK requests with an offline transport
         run: npm ci --ignore-scripts --prefix examples/slack && npm test --prefix examples/slack
       - name: Verify Telegram SDK examples without sending messages

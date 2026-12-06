@@ -39,12 +39,16 @@ jobs:
           uv sync --project packages/python --frozen --python 3.12 --no-install-project
           go mod download
           bash scripts/release-inventories.sh
-      - name: Attach inventories to the draft release
+      - name: Build and verify the portable Agent Skill
+        run: |
+          uv run --project packages/python --locked python scripts/build-skill.py "$RUNNER_TEMP/skill"
+          bash scripts/verify-skill.sh "$RUNNER_TEMP/skill"
+      - name: Attach inventories and skill to the draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
-          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/runtime-sbom.json" "$RUNNER_TEMP/sbom.json" --clobber
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/runtime-sbom.json" "$RUNNER_TEMP/sbom.json" "$RUNNER_TEMP/skill/"*.zip "$RUNNER_TEMP/skill/"*.zip.sha256 --clobber
   npm:
     needs: release-inventories
     if: github.ref_type == 'tag' && inputs.registry == 'npm'

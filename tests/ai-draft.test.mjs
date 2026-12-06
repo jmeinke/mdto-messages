@@ -211,6 +211,16 @@ test("ordered lists keep source numbers and quotes keep their depth", () => {
   );
 });
 
+test("rich callout labels separate the first formatted word", () => {
+  for (const target of ["slack", "teams"]) {
+    assert.equal(
+      draft("> [!TIP]\n> **Next** step", target).html,
+      "<blockquote><p>Tip: <strong>Next</strong> step</p></blockquote>",
+    );
+    assert.equal(draft("> [!TIP]", target).html, "<blockquote><p>Tip:</p></blockquote>");
+  }
+});
+
 test("long signed bare URLs keep the complete query and destination", () => {
   const url = "https://example.org/a?utm_source=assistant&part=" + "a".repeat(2400) + "&sig=exact_";
   const result = draft(url, "email");

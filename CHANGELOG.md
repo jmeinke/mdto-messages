@@ -2,6 +2,13 @@
 
 This project follows Semantic Versioning. During 0.x, a minor version may change the public contract. Patch versions preserve public signatures. Where a supported interface is replaced, the release notes will name its replacement and the first version containing it.
 
+## [0.6.0](https://github.com/jmeinke/mdto-messages/releases/tag/v0.6.0) - 2026-12-06
+
+- Package the offline messenger skill for nine destinations. Choose the standard or no-attribution edition and install the ZIP in a supported assistant host.
+- Add Claude and OpenAI plugin packages for directory distribution. Store publication is separate from the release downloads.
+- Preserve spacing around callout content and render the German tip label as “Tipp” for German skill drafts.
+- Ensure UTF-16 chunk splitting makes forward progress and cover the boundary case with a regression test.
+
 ## [0.5.0](https://github.com/jmeinke/mdto-messages/releases/tag/v0.5.0) - 2026-12-05
 
 - AI drafts render more mathematical notation in plain text, including decimal commas, floor brackets and the bounded sum in the 37% stopping-rule example.

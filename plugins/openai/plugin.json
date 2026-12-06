@@ -1,0 +1,32 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mdto-messages",
+  "description": "Format Markdown as a paste-ready draft for a messaging app.",
+  "author": {
+    "name": "Jerome Meinke",
+    "url": "https://github.com/jmeinke"
+  },
+  "homepage": "https://mdtochat.com",
+  "repository": "https://github.com/jmeinke/mdto-messages",
+  "license": "MIT",
+  "keywords": ["markdown", "messaging", "formatting"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "mdto-messages",
+        "shortDescription": "Format Markdown for chat",
+        "longDescription": "Turn an answer or your own Markdown into a draft for WhatsApp, Google Chat, Telegram, Slack, Discord, Microsoft Teams, Signal, Threema or Viber. The skill uses a bundled Python converter in a host with code execution. Copy the result into your messenger and send it when ready.",
+        "developerName": "Jerome Meinke",
+        "category": "Productivity",
+        "websiteURL": "https://mdtochat.com",
+        "supportURL": "https://github.com/jmeinke/mdto-messages/issues",
+        "defaultPrompt": [
+          "Format your last answer for WhatsApp.",
+          "Prepare your last answer for Google Chat."
+        ],
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  }
+}

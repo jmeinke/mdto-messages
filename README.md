@@ -32,6 +32,8 @@ Use the versioned **skill ZIP** and its SHA-256 checksum from the corresponding 
 
 To build the ZIP and checksum from a checkout, run `uv run --project packages/python --locked --python 3.12 python scripts/build-skill.py dist`. Install the built ZIP so the offline dependencies are included.
 
+For the Claude and ChatGPT plugin packages, see the [directory packaging guide](docs/plugin-directories.md).
+
 ## Get started
 
 Choose the package for your application. Each implementation runs locally.

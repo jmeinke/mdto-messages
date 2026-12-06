@@ -108,6 +108,16 @@ jobs:
           name: mdto-messages-skill
           path: ${{ runner.temp }}/skill/
           if-no-files-found: error
+      - name: Package and test the Claude and OpenAI plugins
+        run: |
+          python scripts/build-plugins.py "$RUNNER_TEMP/skill/"*.zip "$RUNNER_TEMP/plugins"
+          uv run --no-project --python 3.10 python -I scripts/verify-plugins.py "$RUNNER_TEMP/skill/"*.zip "$RUNNER_TEMP/plugins"
+      - name: Downloadable plugin previews
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mdto-messages-directory-plugins
+          path: ${{ runner.temp }}/plugins/
+          if-no-files-found: error
       - name: Verify Slack SDK requests with an offline transport
         run: npm ci --ignore-scripts --prefix examples/slack && npm test --prefix examples/slack
       - name: Verify Telegram SDK examples without sending messages

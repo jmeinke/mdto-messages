@@ -18,6 +18,8 @@ VENDOR = Path("scripts/vendor")
 
 def archive_files():
     files = {Path("LICENSE"): ROOT / "LICENSE", Path("SKILL.md"): SKILL / "SKILL.md"}
+    for name in ("agents/openai.yaml", "assets/icon.png"):
+        files[Path(name)] = SKILL / name
     for path in (SKILL / "scripts").glob("*.py"):
         files[path.relative_to(SKILL)] = path
     for path in (PYTHON / "src/mdto_messages").rglob("*"):

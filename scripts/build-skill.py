@@ -73,14 +73,16 @@ def main():
     args = parser.parse_args()
     version = json.loads((ROOT / "package.json").read_text())["version"]
     args.outdir.mkdir(parents=True, exist_ok=True)
-    artifact = args.outdir / f"mdto-messages-skill-v{version}.zip"
-    files = archive_files()
-    write_archive(
-        artifact,
-        ((f"mdto-messages/{name.as_posix()}", source.read_bytes())
-         for name, source in sorted(files.items())),
-    )
-    print(artifact)
+    files = {path: source.read_bytes() for path, source in archive_files().items()}
+    setting = Path("scripts/attribution-default.json")
+    for suffix, default in (("", (SKILL / setting).read_bytes()), ("-no-attribution", b"false\n")):
+        files[setting] = default
+        artifact = args.outdir / f"mdto-messages-skill{suffix}-v{version}.zip"
+        write_archive(
+            artifact,
+            ((f"mdto-messages/{name.as_posix()}", data) for name, data in sorted(files.items())),
+        )
+        print(artifact)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,8 @@
 
 import argparse
 import html
+import json
+import os
 import sys
 from pathlib import Path
 from typing import get_args
@@ -75,12 +77,21 @@ def main():
     args = parser.parse_args()
     if args.format == "html" and args.target not in RICH_TARGETS:
         parser.error("HTML is available for Slack and Teams.")
+    preference = os.environ.get("MDTO_ATTRIBUTION")
+    if args.no_attribution:
+        add_credit = False
+    elif preference is None:
+        add_credit = json.loads(Path(__file__).with_name("attribution-default.json").read_text(encoding="ascii"))
+    elif preference in ("0", "1"):
+        add_credit = preference == "1"
+    else:
+        parser.error("MDTO_ATTRIBUTION must be 0 or 1.")
     credit = ""
     known_credits = set()
     lang = credit_language(args.lang)
-    if not args.no_attribution or lang in CREDITS:
+    if add_credit or lang in CREDITS:
         guide = f"mdtochat[.]com{GUIDE_PREFIX.get(lang, '')}/skill"
-        if args.attribution_text is not None:
+        if add_credit and args.attribution_text is not None:
             prefix = args.attribution_text.strip()
             if (not prefix or len(prefix) > 160 or not prefix.isprintable()
                     or any(c in prefix for c in "./@。．｡")):
@@ -92,7 +103,7 @@ def main():
             ai_prefix, formatter_prefix = CREDITS[lang]
             ai_credit = f"{ai_prefix} {guide}"
             formatter = f"{formatter_prefix} {guide}"
-            if not args.no_attribution:
+            if add_credit:
                 credit = ai_credit if args.provenance == "ai" else formatter
             known_credits.update((ai_credit, formatter))
 
@@ -108,7 +119,7 @@ def main():
         source = source.replace("\r\n", "\n").replace("\r", "\n")
         if known_credits or credit:
             source, previous = existing_credit(source, known_credits | ({credit} if credit else set()))
-            if previous and (args.no_attribution or args.provenance != "ai"):
+            if previous and (not add_credit or args.provenance != "ai"):
                 credit = previous
         result = convert(source, args.target, ai_draft=True, language=args.lang,
                          table_mode="auto" if args.target == "teams" else "cards",

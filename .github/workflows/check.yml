@@ -106,7 +106,13 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mdto-messages-skill
-          path: ${{ runner.temp }}/skill/
+          path: ${{ runner.temp }}/skill/mdto-messages-skill-v*.zip*
+          if-no-files-found: error
+      - name: Downloadable skill preview without attribution
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mdto-messages-skill-no-attribution
+          path: ${{ runner.temp }}/skill/mdto-messages-skill-no-attribution-v*.zip*
           if-no-files-found: error
       - name: Package and test the Claude and OpenAI plugins
         run: |

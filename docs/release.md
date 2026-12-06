@@ -4,6 +4,12 @@ Go resolves the repository-root module. An untagged revision can be installed wi
 
 Registry releases use a matching immutable tag and one manual workflow dispatch per registry. Before the first release, configure trusted publishing for the repository, workflow and approval environment in both registries. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) · [PyPI trusted publishers](https://docs.pypi.org/trusted-publishers/)
 
+## Output compatibility before 1.0
+
+Group intended changes to existing draft formatting or API output in a minor release. A patch can correct behavior against the documented contract. For either, record the affected targets and a representative input and output in the changelog when consumers can observe the difference. Update the shared [draft fixtures](../spec/conformance.json) or [message fixtures](../spec/messages.json) alongside the code so all three implementations agree on the changed cases.
+
+Before declaring 1.0, document which public signatures, payload shapes, diagnostics and rendering rules consumers can rely on, and record receiving-app checks in the [platform guide](platforms.md). Its dated observations distinguish behavior seen in actual clients from output verified by the fixture suites.
+
 ## Stable release
 
 1. Update the version fields and lockfiles. Date the changelog and link its version heading to the upcoming GitHub Release. From fresh consumer projects, test the local npm tarball, Python wheel and Go module checkout.

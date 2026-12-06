@@ -6,7 +6,9 @@ Include the Markdown input, destination, expected result and actual output when 
 
 From the repository root, use `npm ci --ignore-scripts && npm test`, `go test -race ./...` and `go vet ./...`. From `packages/python`, run `uv sync --frozen` followed by `uv run --frozen python -m unittest discover -s tests`. After building TypeScript and installing the Python project, run `packages/python/.venv/bin/python scripts/differential.py` from the root.
 
-When a dependency changes, review its license and lockfile hashes. CI generates both CycloneDX inventories from the installed dependencies and lockfiles. See the [release instructions](docs/release.md) for the same commands.
+The [verification workflow](.github/workflows/check.yml) tests the compatibility floor on Linux, macOS and Windows with Node 20.19.0, Go 1.26.x and Python 3.10. Linux also runs Node 24, Go 1.27.x and Python 3.12, plus Python tests on 3.13 and 3.14.
+
+When a dependency changes, review its license and lockfile hashes. CI generates both CycloneDX inventories from the installed dependencies and lockfiles. The [inventory script](scripts/release-inventories.sh) contains the generation commands.
 
 ## Commit messages
 

@@ -2,7 +2,7 @@
 
 | Operation | TypeScript | Go | Python |
 |---|---|---|---|
-| Render a draft | `convert(input, target, options?)` | `mdto.Convert(input, target)` | `convert(input, target, *, policy=…, max_input_length=…)` |
+| Render a draft | `convert(input, target, options?)` | `mdto.Convert(input, target)` | `convert(input, target, **options)` |
 | Build message bodies | `toMessages(input, target, options?)` | `mdto.ToMessages(input, target)` | `to_messages(input, target, *, policy=…, max_input_length=…)` |
 
 Draft results contain text, a format identifier and structured diagnostics. HTML-capable targets also return an escaped fragment. Message batches contain ordered message bodies and diagnostics. Each diagnostic carries a stable code, a severity and an action description. The [catalog](../spec/diagnostics.json) lists supported codes.
@@ -16,6 +16,10 @@ Draft results contain text, a format identifier and structured diagnostics. HTML
 | Message target | whatsapp, threema, viber, google-chat, discord, telegram, teams, slack | toMessages |
 | Policy | readable (default), compact, strict | All operations |
 | Input budget | 1–131072 UTF-16 units (default 32768) | All operations |
+| AI draft cleanup | `aiDraft` (Python `ai_draft`, Go `AIDraft`), default off | convert |
+| Table layout | `tableMode` (Python `table_mode`, Go `TableMode`), default `auto` | convert |
+
+Python also accepts a `language` keyword on `convert`. A German language tag selects “Tipp” for the rendered AI draft callout; the default tag is `en`.
 
 ## Return values
 
@@ -51,7 +55,7 @@ For Markdown pasted from an AI assistant, enable the draft profile explicitly. E
 
 The profile preserves digit multiplication and renders simple delimited formulas such as `$x^2$` and `\(x \to y\)` as Unicode. It recognizes short variables, common math functions, supported symbols and simple superscripts or subscripts. Expressions containing prose, unrecognized notation or more than 1,024 UTF-8 bytes keep their source notation. For example, the AI draft renders `$\lfloor n/e \rfloor$` as `⌊n/e⌋` and `$2{,}71828$` as `2,71828`. Fractions with a single letter or unsigned integer in each argument render as a grouped ratio, e.g. `\frac{k}{n}` becomes `(k/n)`. A supported flat label stays on its arrow, e.g. `\xrightarrow{n \to \infty}` becomes `—[n → ∞]→`. Code blocks and code spans keep the literal source. Numbered source markers use square brackets.
 
-Recognized campaign parameters are removed from ordinary HTTP links. The converter keeps the complete query when it contains a signature-like key, a credential-like key or an ambiguous encoding. Other parameters retain their order and original encoding. Use the standard conversion profile when every URL must remain byte-exact.
+Recognized campaign parameters are removed from ordinary HTTP links. The converter keeps the complete query when it contains a signature-like key, a credential-like key or an ambiguous encoding. Other parameters retain their order and original encoding. Leave AI draft cleanup disabled to retain campaign parameters. Both profiles still validate link destinations and can normalize their presentation.
 
 Use `tableMode` (`table_mode` in Python, `TableMode` in Go) to choose `auto`, `cards` or `code`. The default chooses the destination format, including native HTML tables for email. Text-only targets (WhatsApp, Google Chat, Telegram, Discord, Threema, Viber, Signal and plaintext) stack card fields on separate lines when AI draft mode is enabled or the caller explicitly requests cards. A fully bold textual first cell under a plain heading can replace its column label and serve as the row title. The remaining fields keep their labels. In AI drafts for these targets, unordered tasks use their checkbox as the bullet. Code renders the header and data rows line by line. An AI draft or an explicitly selected layout reports `hasTable` (`has_table`, `HasTable`) for parsed tables, so interfaces can offer the switch after conversion. A malformed pipe-separated paragraph remains ordinary Markdown text.
 

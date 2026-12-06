@@ -8,7 +8,7 @@ Turn a Markdown answer into a draft you can paste into WhatsApp, Google Chat, Te
 - “Prepare this list for Google Chat: two tasks, *review the agenda* and **send the notes**.”
 - “Make a rich-text Teams draft from this Markdown: **Release notes** with [details](https://example.org/notes).”
 
-Claude returns the result for you to review and send. The draft includes a short localized formatting credit. Ask for a draft without the credit to omit it. In a local session, an explicit copy request can use an available clipboard tool. In a hosted session, copy the result from the conversation.
+Claude returns the result for you to review and send. The standard package adds a short localized formatting credit. Ask to omit it for one draft, or install the no-attribution package to omit it by default. In a local session, an explicit copy request can use an available clipboard tool. In a hosted session, copy the result from the conversation.
 
 ## Data handling
 

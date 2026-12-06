@@ -20,14 +20,16 @@ Unrepresented features include native spoiler controls, interactive checkboxes, 
 
 ## Rendering a whole draft
 
-Pass the complete Markdown document to `convert`. WhatsApp and Google Chat use bold headings at every level and retain both labels and values in mobile tables. For example:
+Pass the complete Markdown document to `convert`. WhatsApp and Google Chat use bold headings at every level. With default options, each table row becomes one bullet with labeled fields:
 
 ```text
 - Stop: Station · Time: 10:00
 - Stop: Cafe · Time: 12:30
 ```
 
-Each source row becomes one bullet, including for numeric data. Long rows can wrap on the device. A missing header uses its column number, an empty value displays as `—`, and a header-only table retains its headings. Named web links use `Label: URL` after destination validation. Email links keep the `Label (mailto:address)` form. A plain label matching the displayed hostname is omitted. The complete URL keeps its port, path, query and fragment. When emphasis ends with a named link, the closing marker follows the label and colon. A bare destination can appear without emphasis so the marker stays clear of the URL.
+For narrow chat bubbles, the AI draft profile and explicit `tableMode: "cards"` put each field on its own line. A bold first-cell title can identify the card. Choose `tableMode: "code"` for pipe-separated rows in a code block. [AI draft and table options](api.md#ai-generated-composer-drafts)
+
+A missing header uses its column number, an empty value displays as `—`, and a header-only table retains its headings. Named web links use `Label: URL` after destination validation. Email links keep the `Label (mailto:address)` form. A plain label matching the displayed hostname is omitted. The complete URL keeps its port, path, query and fragment. When emphasis ends with a named link, the closing marker follows the label and colon. A bare destination can appear without emphasis so the marker stays clear of the URL.
 
 | Markdown | Generated WhatsApp and Google Chat text |
 |---|---|

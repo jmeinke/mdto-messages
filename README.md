@@ -1,6 +1,9 @@
 # mdto-messages
 
 [![Build and tests](https://github.com/jmeinke/mdto-messages/actions/workflows/check.yml/badge.svg)](https://github.com/jmeinke/mdto-messages/actions/workflows/check.yml)
+[![CodeQL](https://github.com/jmeinke/mdto-messages/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/jmeinke/mdto-messages/actions/workflows/codeql.yml)
+[![Socket score for the npm package](https://badge.socket.dev/npm/package/mdto-messages/latest)](https://socket.dev/npm/package/mdto-messages)
+[![npm version](https://img.shields.io/npm/v/mdto-messages)](https://www.npmjs.com/package/mdto-messages) [![PyPI version](https://img.shields.io/pypi/v/mdto-messages)](https://pypi.org/project/mdto-messages/) [![Go Reference](https://pkg.go.dev/badge/github.com/jmeinke/mdto-messages.svg)](https://pkg.go.dev/github.com/jmeinke/mdto-messages) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 Turn an AI answer into a draft someone can paste into a messenger, an HTML email, or a request body a bot can send. The TypeScript, Go and Python implementations run offline.
 
@@ -27,8 +30,6 @@ Read the release notes: https://example.org/notes.
 ```
 
 The same input and default options produce this text for Google Chat. A bot can instead request structured Telegram entities or Slack Block Kit messages with `toMessages`.
-
-[![npm version](https://img.shields.io/npm/v/mdto-messages)](https://www.npmjs.com/package/mdto-messages) [![PyPI version](https://img.shields.io/pypi/v/mdto-messages)](https://pypi.org/project/mdto-messages/) [![Go Reference](https://pkg.go.dev/badge/github.com/jmeinke/mdto-messages.svg)](https://pkg.go.dev/github.com/jmeinke/mdto-messages) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ## Try it in your browser
 

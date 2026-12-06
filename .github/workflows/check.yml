@@ -110,8 +110,8 @@ jobs:
           if-no-files-found: error
       - name: Package and test the Claude and OpenAI plugins
         run: |
-          python scripts/build-plugins.py "$RUNNER_TEMP/skill/"*.zip "$RUNNER_TEMP/plugins"
-          uv run --no-project --python 3.10 python -I scripts/verify-plugins.py "$RUNNER_TEMP/skill/"*.zip "$RUNNER_TEMP/plugins"
+          python scripts/build-plugins.py "$RUNNER_TEMP/skill" "$RUNNER_TEMP/plugins"
+          uv run --no-project --python 3.10 python -I scripts/verify-plugins.py "$RUNNER_TEMP/skill" "$RUNNER_TEMP/plugins"
       - name: Downloadable plugin previews
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

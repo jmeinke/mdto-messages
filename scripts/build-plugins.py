@@ -13,9 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFESTS = {"claude": ".claude-plugin/plugin.json", "openai": "plugin.json"}
 
 
-def read_skill(path, version):
-    if path.name != f"mdto-messages-skill-v{version}.zip":
-        raise ValueError("Skill archive filename must match the package version")
+def read_skill(path):
     checksum = hashlib.sha256(path.read_bytes()).hexdigest()
     if path.with_suffix(".zip.sha256").read_text().split() != [checksum, path.name]:
         raise ValueError(f"Incorrect skill checksum for {path.name}")
@@ -37,12 +35,17 @@ def read_skill(path, version):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("skill_zip", type=Path)
+    parser.add_argument("skill_dir", type=Path)
     parser.add_argument("outdir", type=Path)
     args = parser.parse_args()
     version = json.loads((ROOT / "package.json").read_text())["version"]
-    skill = read_skill(args.skill_zip, version)
     args.outdir.mkdir(parents=True, exist_ok=True)
+    for variant in ("", "-no-attribution"):
+        skill = read_skill(args.skill_dir / f"mdto-messages-skill{variant}-v{version}.zip")
+        package_plugins(skill, args.outdir, variant, version)
+
+
+def package_plugins(skill, outdir, variant, version):
     for platform, manifest_path in MANIFESTS.items():
         template = ROOT / "plugins" / platform
         files = {
@@ -57,7 +60,7 @@ def main():
         readme = template / "README.md"
         if readme.exists():
             files["README.md"] = readme.read_bytes()
-        package = args.outdir / f"mdto-messages-{platform}-plugin-v{version}.zip"
+        package = outdir / f"mdto-messages-{platform}-plugin{variant}-v{version}.zip"
         write_archive(package, sorted(files.items()))
         print(package)
 

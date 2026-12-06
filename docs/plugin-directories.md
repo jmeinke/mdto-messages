@@ -4,17 +4,17 @@ The directory packages wrap the same offline messenger skill as the standalone Z
 
 ## Build and test
 
-Download the `mdto-messages-directory-plugins` artifact from the PR's **Verify library** workflow and unzip the Actions wrapper. It contains two versioned plugin ZIPs and their SHA-256 files. To reproduce them from a checkout, run:
+Download the `mdto-messages-directory-plugins` artifact from the PR's **Verify library** workflow and unzip the Actions wrapper. It contains four plugin ZIPs: each host has a standard package and one with the formatting credit disabled by default. Each ZIP has its own SHA-256 file. To reproduce them from a checkout, run:
 
 ```sh
-version=$(node -p "require('./package.json').version")
 uv run --project packages/python --locked --python 3.12 python scripts/build-skill.py dist/skill
-skill="dist/skill/mdto-messages-skill-v${version}.zip"
-python3 scripts/build-plugins.py "$skill" dist/plugins
-uv run --no-project --python 3.10 python -I scripts/verify-plugins.py "$skill" dist/plugins
+python3 scripts/build-plugins.py dist/skill dist/plugins
+uv run --no-project --python 3.10 python -I scripts/verify-plugins.py dist/skill dist/plugins
 ```
 
 Use an LF checkout, as in CI, to reproduce its checksums. The npm path of the existing tagged release workflow attaches the verified ZIPs and checksums to the draft GitHub Release. Use a fresh release version for distribution. Keep the standalone skill ZIP for local skill installs and manual skill uploads.
+
+For a manual installation without an added credit, choose `mdto-messages-claude-plugin-no-attribution-v<VERSION>.zip` or `mdto-messages-openai-plugin-no-attribution-v<VERSION>.zip`. Install one variant per host. The manifest identity is shared so you can switch variants by replacing the installation. For updates, select the same variant from the new release. Existing source attributions are preserved.
 
 ## Prepare a directory submission
 
@@ -27,6 +27,6 @@ Before submission, check that the public documentation, plugin privacy notice an
 
 For a hosted smoke test, open a fresh chat after installation, give it a sample answer, then ask “Format your last answer for WhatsApp.” Check that it invokes the converter, preserves the message and returns a copyable draft. Repeat with Google Chat. Confirm ordinary conversation does not trigger a conversion. Test updating and removing the installation on each host. Local package checks and directory review are separate from this hosted test.
 
-For an update, generate both packages from the same new library release. On the dedicated distribution branch, replace the previous plugin tree in full and compare it with a fresh extraction of the new Claude ZIP. Removed or renamed runtime files must disappear from the tracked tree. Upload the new OpenAI ZIP as a version of the existing plugin. Verify the listing and installation in each host before adding its public link to the website.
+For a directory update, generate the packages from the same new library release. On the dedicated distribution branch, replace the previous plugin tree in full and compare it with a fresh extraction of the new Claude ZIP. Removed or renamed runtime files must disappear from the tracked tree. Upload the new OpenAI ZIP as a version of the existing plugin. Verify the listing and installation in each host before adding its public link to the website.
 
 [Claude directory submission](https://claude.com/docs/plugins/submit) · [OpenAI package format](https://developers.openai.com/plugins/build/plugins) · [OpenAI directory submission](https://developers.openai.com/plugins/deploy/submission)

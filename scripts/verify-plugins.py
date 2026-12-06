@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILL_ROOT = "skills/mdto-messages/"
 
 
-def verify_package(package, platform, version, skill):
+def verify_package(package, platform, version, skill, attribution):
     checksum = hashlib.sha256(package.read_bytes()).hexdigest()
     if package.with_suffix(".zip.sha256").read_text().split() != [checksum, package.name]:
         raise ValueError(f"Incorrect checksum for {package.name}")
@@ -72,22 +72,24 @@ def verify_package(package, platform, version, skill):
         subprocess.run(
             [sys.executable, "-I", "-m", "unittest", "discover", "-s", str(ROOT / "tests/skill")],
             cwd=working, check=True,
-            env={**os.environ, "MDTO_SKILL_DIR": str(Path(working) / SKILL_ROOT)},
+            env={**os.environ, "MDTO_SKILL_DIR": str(Path(working) / SKILL_ROOT),
+                 "MDTO_SKILL_EXPECT_ATTRIBUTION": "1" if attribution else "0"},
         )
         print(f"Verified {package.name}", flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("skill_zip", type=Path)
+    parser.add_argument("skill_dir", type=Path)
     parser.add_argument("outdir", type=Path)
     args = parser.parse_args()
     version = json.loads((ROOT / "package.json").read_text())["version"]
-    with zipfile.ZipFile(args.skill_zip) as archive:
-        skill = {"skills/" + name: archive.read(name) for name in archive.namelist()}
-    for platform in ("claude", "openai"):
-        verify_package(args.outdir / f"mdto-messages-{platform}-plugin-v{version}.zip",
-                       platform, version, skill)
+    for variant in ("", "-no-attribution"):
+        with zipfile.ZipFile(args.skill_dir / f"mdto-messages-skill{variant}-v{version}.zip") as archive:
+            skill = {"skills/" + name: archive.read(name) for name in archive.namelist()}
+        for platform in ("claude", "openai"):
+            package = args.outdir / f"mdto-messages-{platform}-plugin{variant}-v{version}.zip"
+            verify_package(package, platform, version, skill, attribution=not variant)
 
 
 if __name__ == "__main__":

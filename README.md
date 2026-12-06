@@ -2,14 +2,31 @@
 
 [![Build and tests](https://github.com/jmeinke/mdto-messages/actions/workflows/check.yml/badge.svg)](https://github.com/jmeinke/mdto-messages/actions/workflows/check.yml)
 
-Render an LLM’s Markdown response for the chat app or email editor where someone will read it. A single input can produce a WhatsApp draft, a Telegram Bot API body with UTF-16 entity offsets, a Slack Block Kit message, or an HTML email fragment. Independent TypeScript, Go and Python implementations run offline.
+Turn an AI answer into a draft someone can paste into a messenger, an HTML email, or a request body a bot can send. The TypeScript, Go and Python implementations run offline.
 
-| Input or destination | Output for the same two words |
-|---|---|
-| Markdown | `**Ship** today` |
-| WhatsApp or Google Chat draft | `*Ship* today` |
-| Email | `<p><strong>Ship</strong> today</p>` |
-| Telegram Bot API | `{"text":"Ship today","entities":[{"type":"bold","offset":0,"length":4}]}` |
+Suppose an assistant returns this release update:
+
+```markdown
+## Release update
+
+| Task | Owner |
+| --- | --- |
+| Review | Sam |
+
+Read the [release notes](https://example.org/notes).
+```
+
+With `convert(markdown, "whatsapp")`, the heading gets WhatsApp's bold markers, the table keeps its column labels, and the link stays visible:
+
+```text
+*Release update*
+
+- Task: Review · Owner: Sam
+
+Read the release notes: https://example.org/notes.
+```
+
+The same input and default options produce this text for Google Chat. A bot can instead request structured Telegram entities or Slack Block Kit messages with `toMessages`.
 
 [![npm version](https://img.shields.io/npm/v/mdto-messages)](https://www.npmjs.com/package/mdto-messages) [![PyPI version](https://img.shields.io/pypi/v/mdto-messages)](https://pypi.org/project/mdto-messages/) [![Go Reference](https://pkg.go.dev/badge/github.com/jmeinke/mdto-messages.svg)](https://pkg.go.dev/github.com/jmeinke/mdto-messages) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -19,7 +36,7 @@ The [WhatsApp converter](https://mdtochat.com/whatsapp), [Google Chat converter]
 
 ## Use it as an agent skill
 
-Ask “Format your last answer for WhatsApp” to get a copyable draft. The skill supports nine messengers, with rich paste for Slack and Teams. [Install, update or choose the edition without a credit](docs/agent-skill.md).
+Ask “Format your last answer for WhatsApp” to get a copyable draft. The skill supports nine messengers, with rich paste for Slack and Teams. [Skill and downloads](https://mdtochat.com/skill) · [Installation and updates for each host](docs/agent-skill.md).
 
 For the Claude and ChatGPT plugin packages, see the [directory packaging guide](docs/plugin-directories.md).
 
@@ -86,7 +103,7 @@ Use `convert` for text or an HTML fragment a person can paste. Use `toMessages` 
 | Signal, plaintext | Readable text | — |
 | Email, HTML | Escaped HTML fragment and text | — |
 
-For an application that only sends to Slack, Slack’s own Markdown block may already cover its rendering needs. mdto-messages is useful when the same response travels to several destinations, or when the application needs separate links, formatting entities, or diagnostics before sending. [Choosing a renderer](docs/alternatives.md) · [Platform details](docs/platforms.md) · [Examples for Telegram, Slack and email](docs/how-to.md) · [API reference](docs/api.md)
+A Slack bot can use the generated blocks for lists, quotes and links, inspect formatting diagnostics, and send long answers across multiple messages. [Choosing a renderer](docs/alternatives.md) covers Slack’s native Markdown block, mrkdwn strings and other single-platform options. See also the [platform details](docs/platforms.md), [integration examples](docs/how-to.md) and [API reference](docs/api.md).
 
 ### What survives in a draft?
 
@@ -97,6 +114,8 @@ For an application that only sends to Slack, Slack’s own Markdown block may al
 | Code block | Preformatted code | Preformatted code | Fenced text when the content permits | Code text |
 | Named web link | Clickable label | Clickable label | `Label: URL` | `Label (URL)` |
 | Image | Link for an allowed destination | Link for an allowed destination | Description and address | Description and address |
+
+The table describes default rendering. With `aiDraft: true`, text destinations stack labeled fields on separate lines. An explicit `tableMode: "code"` selects delimited code rows. [Table options](docs/api.md)
 
 Drafts report transformations such as `TABLE_AS_ROWS` and `IMAGE_AS_LINK` in `diagnostics`. The [platform guide](docs/platforms.md) covers the other targets and API-specific behavior.
 

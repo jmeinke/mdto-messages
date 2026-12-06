@@ -52,11 +52,15 @@ def existing_credit(source, recognized):
     """Match only a literal, top-level final paragraph previously emitted by the skill."""
     if recognized:
         body, separator, last = source.rstrip("\n").rpartition("\n\n")
-        if separator and last in recognized:
-            tokens = MarkdownIt("commonmark").parse(source)
-            if (len(tokens) >= 3 and tokens[-3].type == "paragraph_open"
-                    and tokens[-3].level == 0 and tokens[-2].content == last):
-                return body, last
+        # Telegram uses double underscores for italics in a composer draft; other
+        # marker-based messengers use one. Compare the entire original paragraph.
+        for marker in ("", "_", "__"):
+            plain = last.removeprefix(marker).removesuffix(marker) if marker else last
+            if separator and plain in recognized and last == marker + plain + marker:
+                tokens = MarkdownIt("commonmark").parse(source)
+                if (len(tokens) >= 3 and tokens[-3].type == "paragraph_open"
+                        and tokens[-3].level == 0 and tokens[-2].content == last):
+                    return body, plain
     return source, ""
 
 
@@ -77,8 +81,8 @@ def main():
     known_credits = set()
     if args.dot_word is not None and args.attribution_text is None:
         parser.error("--dot-word requires --attribution-text.")
-    if not args.no_attribution:
-        lang = credit_language(args.lang)
+    lang = credit_language(args.lang)
+    if not args.no_attribution or lang in CREDITS:
         if lang not in CREDITS and (args.attribution_text is None or args.dot_word is None):
             parser.error("Supply --attribution-text and --dot-word in the message language.")
         ai_prefix, formatter_prefix, dot = CREDITS.get(lang, CREDITS["en"])
@@ -96,7 +100,8 @@ def main():
         else:
             ai_credit = f"{ai_prefix} {guide}"
             formatter = f"{formatter_prefix} {guide}"
-            credit = ai_credit if args.provenance == "ai" else formatter
+            if not args.no_attribution:
+                credit = ai_credit if args.provenance == "ai" else formatter
             known_credits.update((ai_credit, formatter))
 
     try:
@@ -109,9 +114,9 @@ def main():
         if len(source) > MAX_CHARACTERS:
             parser.error("The message exceeds 8,000 characters.")
         source = source.replace("\r\n", "\n").replace("\r", "\n")
-        if credit:
-            source, previous = existing_credit(source, known_credits | {credit})
-            if previous and args.provenance != "ai":
+        if known_credits or credit:
+            source, previous = existing_credit(source, known_credits | ({credit} if credit else set()))
+            if previous and (args.no_attribution or args.provenance != "ai"):
                 credit = previous
         result = convert(source, args.target, ai_draft=True, language=args.lang,
                          table_mode="auto" if args.target == "teams" else "cards",
@@ -123,11 +128,14 @@ def main():
     if args.format == "html":
         output = result.html
         if append_credit:
-            output += f"<p><small>{html.escape(credit)}</small></p>"
+            output += f"<p><small><em>{html.escape(credit)}</em></small></p>"
     else:
         output = result.text
         if append_credit:
-            output += "\n\n" + credit
+            # Let the renderer choose the usual composer markers or plain fallback.
+            # Substitute credit text afterwards so custom translations are literal.
+            style = convert("*CREDIT*", args.target).text
+            output += "\n\n" + style.replace("CREDIT", credit)
     sys.stdout.buffer.write(output.encode("utf-8"))
 
 

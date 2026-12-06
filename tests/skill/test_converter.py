@@ -21,23 +21,36 @@ class SkillTest(unittest.TestCase):
     def test_authorship_and_repeated_credit(self):
         credit = "KI-generiert · Skill: mdtochat Punkt com/de/skill"
         signed = self.run_draft("Hallo", "--provenance", "ai").stdout
-        self.assertEqual(signed, "Hallo\n\n" + credit)
+        self.assertEqual(signed, "Hallo\n\n_" + credit + "_")
         self.assertEqual(self.run_draft(signed, "--provenance", "ai").stdout, signed)
         self.assertEqual(self.run_draft(signed).stdout, signed)
         self.assertEqual(self.run_draft(signed, "--no-attribution").stdout, signed)
         for args in ([], ["--provenance", "human"], ["--provenance", "unknown"]):
-            self.assertEqual(self.run_draft("Hallo", *args).stdout, "Hallo\n\nFormatiert mit dem Skill: mdtochat Punkt com/de/skill")
+            self.assertEqual(self.run_draft("Hallo", *args).stdout, "Hallo\n\n_Formatiert mit dem Skill: mdtochat Punkt com/de/skill_")
         self.assertEqual(self.run_draft("Hallo", "--no-attribution").stdout, "Hallo")
+
+    def test_credit_matches_target_emphasis_and_survives_reconversion(self):
+        credit = "KI-generiert · Skill: mdtochat Punkt com/de/skill"
+        for target, marker in {
+            "whatsapp": "_", "google-chat": "_", "threema": "_", "viber": "_",
+            "discord": "_", "telegram": "__", "slack": "", "teams": "", "signal": "",
+        }.items():
+            with self.subTest(target=target):
+                result = self.run_draft("Hallo", "--provenance", "ai", target=target).stdout
+                self.assertEqual(result, f"Hallo\n\n{marker}{credit}{marker}")
+                self.assertEqual(self.run_draft(result, target=target).stdout, result)
+                self.assertEqual(self.run_draft(result, "--no-attribution", target=target).stdout, result)
+                self.assertEqual(self.run_draft(result, target="signal").stdout, "Hallo\n\n" + credit)
 
     def test_promote_only_a_standalone_credit(self):
         neutral = "Formatiert mit dem Skill: mdtochat Punkt com/de/skill"
         signed = "KI-generiert · Skill: mdtochat Punkt com/de/skill"
         source = "Ich zitiere: " + neutral + "\n\n" + neutral
-        expected = "Ich zitiere: " + neutral + "\n\n" + signed
+        expected = "Ich zitiere: " + neutral + "\n\n_" + signed + "_"
         self.assertEqual(self.run_draft(source, "--provenance", "ai").stdout, expected)
         for target in ("slack", "teams"):
             output = self.run_draft(source, "--format", "html", "--provenance", "ai", target=target).stdout
-            self.assertIn("<small>" + signed + "</small>", output)
+            self.assertIn("<small><em>" + signed + "</em></small>", output)
             self.assertEqual(output.count(neutral), 1)
         source = "Ein Motto:\n\n```\nvorher\n\n" + neutral
         output = self.run_draft(source, "--provenance", "ai").stdout
@@ -70,7 +83,7 @@ class SkillTest(unittest.TestCase):
 
     def test_bom_and_locale_variants(self):
         output = self.run_draft("\ufeff# Titel", "--provenance", "ai", lang="de_DE").stdout
-        self.assertEqual(output, "*Titel*\n\nKI-generiert · Skill: mdtochat Punkt com/de/skill")
+        self.assertEqual(output, "*Titel*\n\n_KI-generiert · Skill: mdtochat Punkt com/de/skill_")
         for lang in ("zh-Hant", "zh_TW", "zh-HK", "zh-MO", "zh-Hant-CN"):
             with self.subTest(lang=lang):
                 self.assertIn("由 AI 產生", self.run_draft("你好", "--provenance", "ai", lang=lang).stdout)
@@ -78,7 +91,7 @@ class SkillTest(unittest.TestCase):
 
     def test_localization(self):
         result = self.run_draft("Olá", "--provenance", "ai", lang="pt-BR")
-        self.assertEqual(result.stdout, "Olá\n\nGerado por IA · Skill: mdtochat ponto com/pt-br/skill")
+        self.assertEqual(result.stdout, "Olá\n\n_Gerado por IA · Skill: mdtochat ponto com/pt-br/skill_")
         result = self.run_draft("Hei", lang="fi", check=False)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "")
@@ -87,7 +100,7 @@ class SkillTest(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         self.assertIn("--dot-word", result.stderr)
         result = self.run_draft("Hei", "--attribution-text", "Muotoiltu taidolla:", "--dot-word", "piste", lang="fi")
-        self.assertEqual(result.stdout, "Hei\n\nMuotoiltu taidolla: mdtochat piste com/skill")
+        self.assertEqual(result.stdout, "Hei\n\n_Muotoiltu taidolla: mdtochat piste com/skill_")
 
     def test_guide_routes_and_plain_text_address(self):
         for lang, address in {
@@ -101,12 +114,12 @@ class SkillTest(unittest.TestCase):
         }.items():
             with self.subTest(lang=lang):
                 last = self.run_draft("Test", lang=lang).stdout.splitlines()[-1]
-                self.assertTrue(last.endswith("mdtochat " + address), last)
+                self.assertTrue(last.endswith("mdtochat " + address + "_"), last)
                 self.assertNotIn(".", last)
         for target in ("slack", "teams"):
             output = self.run_draft("[Docs](https://example.org)", "--format", "html", target=target).stdout
             self.assertIn('href="https://example.org"', output)
-            self.assertIn("<small>Formatiert mit dem Skill: mdtochat Punkt com/de/skill</small>", output)
+            self.assertIn("<small><em>Formatiert mit dem Skill: mdtochat Punkt com/de/skill</em></small>", output)
             self.assertEqual(output.count("<a "), 1)
 
     def test_rich_output_escapes_custom_credit(self):
@@ -115,7 +128,7 @@ class SkillTest(unittest.TestCase):
                 result = self.run_draft("**Hallo**", "--format", "html", "--attribution-text",
                                         "Credits <x> & du", target=target)
                 self.assertIn("<strong>Hallo</strong>", result.stdout)
-                self.assertIn("<small>Credits &lt;x&gt; &amp; du mdtochat Punkt com/de/skill</small>", result.stdout)
+                self.assertIn("<small><em>Credits &lt;x&gt; &amp; du mdtochat Punkt com/de/skill</em></small>", result.stdout)
         self.assertNotEqual(self.run_draft("Hi", "--format", "html", check=False).returncode, 0)
 
     def test_custom_credits_cannot_add_a_url(self):

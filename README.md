@@ -21,6 +21,8 @@ The [WhatsApp converter](https://mdtochat.com/whatsapp), [Google Chat converter]
 
 Ask “Format your last answer for WhatsApp” to get a copyable draft. The skill supports nine messengers, with rich paste for Slack and Teams. [Install, update or choose the edition without a credit](docs/agent-skill.md).
 
+For the Claude and ChatGPT plugin packages, see the [directory packaging guide](docs/plugin-directories.md).
+
 ## Get started
 
 Choose the package for your application. Each implementation runs locally.

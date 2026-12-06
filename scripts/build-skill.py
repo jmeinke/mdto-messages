@@ -1,14 +1,14 @@
 """Build the portable Agent Skill ZIP from the library and its locked runtime."""
 
 import argparse
-import hashlib
 import json
 import subprocess
 import tomllib
-import zipfile
 from email.parser import Parser
 from importlib.metadata import distribution
 from pathlib import Path
+
+from distribution_archive import write_archive
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skills/mdto-messages"
@@ -80,16 +80,9 @@ def main():
     for suffix, default in (("", (SKILL / setting).read_bytes()), ("-no-attribution", b"false\n")):
         files[setting] = default
         artifact = args.outdir / f"mdto-messages-skill{suffix}-v{version}.zip"
-        with zipfile.ZipFile(artifact, "w") as archive:
-            for name, content in sorted(files.items()):
-                # Fixed metadata and stored bytes make checksums independent of OS, zlib and mtime.
-                info = zipfile.ZipInfo(f"mdto-messages/{name.as_posix()}")
-                info.create_system = 3
-                info.external_attr = 0o100644 << 16
-                archive.writestr(info, content)
-        digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
-        artifact.with_suffix(".zip.sha256").write_text(
-            f"{digest}  {artifact.name}\n", encoding="ascii"
+        write_archive(
+            artifact,
+            ((f"mdto-messages/{name.as_posix()}", data) for name, data in sorted(files.items())),
         )
         print(artifact)
 

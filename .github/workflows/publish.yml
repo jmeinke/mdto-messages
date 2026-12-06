@@ -43,12 +43,16 @@ jobs:
         run: |
           uv run --project packages/python --locked python scripts/build-skill.py "$RUNNER_TEMP/skill"
           bash scripts/verify-skill.sh "$RUNNER_TEMP/skill"
-      - name: Attach inventories and skill to the draft release
+      - name: Package and test the Claude and OpenAI plugins
+        run: |
+          python scripts/build-plugins.py "$RUNNER_TEMP/skill" "$RUNNER_TEMP/plugins"
+          uv run --no-project --python 3.10 python -I scripts/verify-plugins.py "$RUNNER_TEMP/skill" "$RUNNER_TEMP/plugins"
+      - name: Attach inventories, skill and plugins to the draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
-          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/runtime-sbom.json" "$RUNNER_TEMP/sbom.json" "$RUNNER_TEMP/skill/"*.zip "$RUNNER_TEMP/skill/"*.zip.sha256 --clobber
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/runtime-sbom.json" "$RUNNER_TEMP/sbom.json" "$RUNNER_TEMP/skill/"*.zip "$RUNNER_TEMP/skill/"*.zip.sha256 "$RUNNER_TEMP/plugins/"*.zip "$RUNNER_TEMP/plugins/"*.zip.sha256 --clobber
   npm:
     needs: release-inventories
     if: github.ref_type == 'tag' && inputs.registry == 'npm'

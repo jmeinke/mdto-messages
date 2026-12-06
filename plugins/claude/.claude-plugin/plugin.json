@@ -1,0 +1,17 @@
+{
+  "name": "mdto-messages",
+  "displayName": "mdto-messages",
+  "description": "Format a selected message or Markdown answer as a draft for WhatsApp, Google Chat and seven other messengers.",
+  "author": {
+    "name": "Jerome Meinke",
+    "url": "https://github.com/jmeinke"
+  },
+  "homepage": "https://mdtochat.com",
+  "documentationUrl": "https://github.com/jmeinke/mdto-messages/tree/main/plugins/claude",
+  "supportUrl": "https://github.com/jmeinke/mdto-messages/issues",
+  "privacyPolicyUrl": "https://github.com/jmeinke/mdto-messages/blob/main/docs/plugin-privacy.md",
+  "repository": "https://github.com/jmeinke/mdto-messages",
+  "license": "MIT",
+  "icon": "./assets/icon.png",
+  "keywords": ["markdown", "messaging", "formatting"]
+}

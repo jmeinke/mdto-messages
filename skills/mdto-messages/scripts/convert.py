@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import get_args
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "vendor"))
+from markdown_it import MarkdownIt
 from mdto_messages import ConversionError, convert
 from mdto_messages.types import Target
 
@@ -30,7 +31,28 @@ CREDITS = {
     "tr": ("Yapay zekâ ile oluşturuldu", "mdto-messages ile biçimlendirildi"),
     "uk": ("Створено за допомогою ШІ", "Відформатовано за допомогою mdto-messages"),
     "zh": ("由 AI 生成", "由 mdto-messages 排版"),
+    "zh-hant": ("由 AI 產生", "由 mdto-messages 排版"),
 }
+
+
+def credit_language(locale):
+    language, *subtags = locale.lower().replace("_", "-").split("-")
+    if language == "zh" and "hans" not in subtags:
+        if {"hant", "tw", "hk", "mo"}.intersection(subtags):
+            return "zh-hant"
+    return language
+
+
+def existing_credit(source, recognized):
+    """Match only a literal, top-level final paragraph previously emitted by the skill."""
+    if recognized:
+        body, separator, last = source.rstrip("\n").rpartition("\n\n")
+        if separator and last in recognized:
+            tokens = MarkdownIt("commonmark").parse(source)
+            if (len(tokens) >= 3 and tokens[-3].type == "paragraph_open"
+                    and tokens[-3].level == 0 and tokens[-2].content == last):
+                return body, last
+    return source, ""
 
 
 def main():
@@ -52,7 +74,7 @@ def main():
         if not credit or len(credit) > 160 or not credit.isprintable():
             parser.error("Attribution must be one short, visible line.")
     elif not args.no_attribution:
-        lang = args.lang.lower().split("-")[0]
+        lang = credit_language(args.lang)
         if lang not in CREDITS:
             parser.error("Supply --attribution-text in the message language.")
         ai, formatter = CREDITS[lang]
@@ -62,23 +84,25 @@ def main():
 
     try:
         # A Unicode scalar takes at most four UTF-8 bytes.
-        data = sys.stdin.buffer.read(MAX_CHARACTERS * 4 + 1)
-        if len(data) > MAX_CHARACTERS * 4:
+        max_bytes = MAX_CHARACTERS * 4 + 3  # Optional UTF-8 byte-order mark.
+        data = sys.stdin.buffer.read(max_bytes + 1)
+        if len(data) > max_bytes:
             parser.error("The message exceeds 8,000 characters.")
-        source = data.decode("utf-8")
+        source = data.decode("utf-8-sig")
         if len(source) > MAX_CHARACTERS:
             parser.error("The message exceeds 8,000 characters.")
+        source = source.replace("\r\n", "\n").replace("\r", "\n")
+        if credit:
+            source, previous = existing_credit(source, known_credits | {credit})
+            if previous and args.provenance != "ai":
+                credit = previous
         result = convert(source, args.target, ai_draft=True,
                          table_mode="auto" if args.target == "teams" else "cards",
                          max_input_length=MAX_CHARACTERS * 2)
     except (UnicodeDecodeError, ConversionError) as error:
         parser.exit(1, f"{error}\n")
 
-    # Preserve a credit already present in the content, including a previous
-    # AI disclosure when the provenance of the re-submitted message is unknown.
-    _, paragraph_break, last_paragraph = result.text.rstrip().rpartition("\n\n")
-    already_credited = paragraph_break and last_paragraph in (known_credits | {credit})
-    append_credit = result.text.strip() and credit and not already_credited
+    append_credit = bool(result.text.strip() and credit)
     if args.format == "html":
         output = result.html
         if append_credit:

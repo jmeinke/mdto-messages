@@ -6,6 +6,7 @@ import json
 import subprocess
 import tomllib
 import zipfile
+from email.parser import Parser
 from importlib.metadata import distribution
 from pathlib import Path
 
@@ -41,6 +42,16 @@ def archive_files():
         dist = distribution(package["name"])
         if dist.version != package["version"] or not dist.files:
             raise ValueError(f"Install the locked distribution for {dist.name}")
+        wheel = Parser().parsestr(dist.read_text("WHEEL") or "")
+        tags = wheel.get_all("Tag", [])
+        if (
+            wheel.get("Root-Is-Purelib", "").lower() != "true"
+            or "py3-none-any" not in tags
+            or any(not tag.endswith("-none-any") for tag in tags)
+        ):
+            raise ValueError(
+                f"{dist.name} needs a universal Python 3 wheel for the skill"
+            )
         for path in dist.files:
             if path.is_absolute() or ".." in path.parts or "__pycache__" in path.parts:
                 continue  # Environment-specific launchers and bytecode.

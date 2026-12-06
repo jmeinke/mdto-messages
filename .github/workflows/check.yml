@@ -101,9 +101,7 @@ jobs:
         run: |
           out="$RUNNER_TEMP/skill"
           uv run --project packages/python --locked python scripts/build-skill.py "$out"
-          (cd "$out" && sha256sum --check *.zip.sha256)
-          unzip -q "$out"/*.zip -d "$RUNNER_TEMP/skill-install"
-          MDTO_SKILL_DIR="$RUNNER_TEMP/skill-install/mdto-messages" python -I -m unittest discover -s tests/skill
+          bash scripts/verify-skill.sh "$out"
       - name: Downloadable skill preview
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

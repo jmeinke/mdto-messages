@@ -28,6 +28,40 @@ class SkillTest(unittest.TestCase):
             self.assertEqual(self.run_draft("Hallo", *args).stdout, "Hallo\n\nFormatiert mit mdto-messages")
         self.assertEqual(self.run_draft("Hallo", "--no-attribution").stdout, "Hallo")
 
+    def test_promote_only_a_standalone_credit(self):
+        neutral = "Formatiert mit mdto-messages"
+        signed = "KI-generiert · " + neutral
+        source = "Ich zitiere: " + neutral + "\n\n" + neutral
+        expected = "Ich zitiere: " + neutral + "\n\n" + signed
+        self.assertEqual(self.run_draft(source, "--provenance", "ai").stdout, expected)
+        for target in ("slack", "teams"):
+            output = self.run_draft(source, "--format", "html", "--provenance", "ai", target=target).stdout
+            self.assertIn("<small>" + signed + "</small>", output)
+            self.assertEqual(output.count(neutral), 2)
+        source = "Ein Motto:\n\n```\nvorher\n\n" + neutral
+        output = self.run_draft(source, "--provenance", "ai").stdout
+        self.assertIn("vorher\n\n" + neutral, output)
+
+    def test_messenger_targets_and_callout_spacing(self):
+        targets = ("whatsapp", "google-chat", "telegram", "slack", "discord",
+                   "teams", "signal", "threema", "viber")
+        for target in targets:
+            with self.subTest(target=target):
+                output = self.run_draft("**Hallo**", "--no-attribution", target=target).stdout
+                self.assertIn("Hallo", output)
+        for target in ("slack", "teams"):
+            result = self.run_draft("> [!TIP]\n> **Bring a coat**", "--no-attribution",
+                                    "--format", "html", target=target)
+            self.assertEqual(result.stdout, "<blockquote><p>Tip: <strong>Bring a coat</strong></p></blockquote>")
+
+    def test_bom_and_locale_variants(self):
+        output = self.run_draft("\ufeff# Titel", "--provenance", "ai", lang="de_DE").stdout
+        self.assertEqual(output, "*Titel*\n\nKI-generiert · Formatiert mit mdto-messages")
+        for lang in ("zh-Hant", "zh_TW", "zh-HK", "zh-MO", "zh-Hant-CN"):
+            with self.subTest(lang=lang):
+                self.assertIn("由 AI 產生", self.run_draft("你好", "--provenance", "ai", lang=lang).stdout)
+        self.assertIn("由 AI 生成", self.run_draft("你好", "--provenance", "ai", lang="zh-Hans-TW").stdout)
+
     def test_localization(self):
         result = self.run_draft("Olá", "--provenance", "ai", lang="pt-BR")
         self.assertEqual(result.stdout, "Olá\n\nGerado por IA · Formatado com mdto-messages")

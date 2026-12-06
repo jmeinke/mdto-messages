@@ -19,26 +19,26 @@ class SkillTest(unittest.TestCase):
         )
 
     def test_authorship_and_repeated_credit(self):
-        credit = "KI-generiert · Formatiert mit mdto-messages"
+        credit = "KI-generiert · Skill: mdtochat Punkt com/de/skill"
         signed = self.run_draft("Hallo", "--provenance", "ai").stdout
         self.assertEqual(signed, "Hallo\n\n" + credit)
         self.assertEqual(self.run_draft(signed, "--provenance", "ai").stdout, signed)
         self.assertEqual(self.run_draft(signed).stdout, signed)
         self.assertEqual(self.run_draft(signed, "--no-attribution").stdout, signed)
         for args in ([], ["--provenance", "human"], ["--provenance", "unknown"]):
-            self.assertEqual(self.run_draft("Hallo", *args).stdout, "Hallo\n\nFormatiert mit mdto-messages")
+            self.assertEqual(self.run_draft("Hallo", *args).stdout, "Hallo\n\nFormatiert mit dem Skill: mdtochat Punkt com/de/skill")
         self.assertEqual(self.run_draft("Hallo", "--no-attribution").stdout, "Hallo")
 
     def test_promote_only_a_standalone_credit(self):
-        neutral = "Formatiert mit mdto-messages"
-        signed = "KI-generiert · " + neutral
+        neutral = "Formatiert mit dem Skill: mdtochat Punkt com/de/skill"
+        signed = "KI-generiert · Skill: mdtochat Punkt com/de/skill"
         source = "Ich zitiere: " + neutral + "\n\n" + neutral
         expected = "Ich zitiere: " + neutral + "\n\n" + signed
         self.assertEqual(self.run_draft(source, "--provenance", "ai").stdout, expected)
         for target in ("slack", "teams"):
             output = self.run_draft(source, "--format", "html", "--provenance", "ai", target=target).stdout
             self.assertIn("<small>" + signed + "</small>", output)
-            self.assertEqual(output.count(neutral), 2)
+            self.assertEqual(output.count(neutral), 1)
         source = "Ein Motto:\n\n```\nvorher\n\n" + neutral
         output = self.run_draft(source, "--provenance", "ai").stdout
         self.assertIn("vorher\n\n" + neutral, output)
@@ -70,7 +70,7 @@ class SkillTest(unittest.TestCase):
 
     def test_bom_and_locale_variants(self):
         output = self.run_draft("\ufeff# Titel", "--provenance", "ai", lang="de_DE").stdout
-        self.assertEqual(output, "*Titel*\n\nKI-generiert · Formatiert mit mdto-messages")
+        self.assertEqual(output, "*Titel*\n\nKI-generiert · Skill: mdtochat Punkt com/de/skill")
         for lang in ("zh-Hant", "zh_TW", "zh-HK", "zh-MO", "zh-Hant-CN"):
             with self.subTest(lang=lang):
                 self.assertIn("由 AI 產生", self.run_draft("你好", "--provenance", "ai", lang=lang).stdout)
@@ -78,12 +78,32 @@ class SkillTest(unittest.TestCase):
 
     def test_localization(self):
         result = self.run_draft("Olá", "--provenance", "ai", lang="pt-BR")
-        self.assertEqual(result.stdout, "Olá\n\nGerado por IA · Formatado com mdto-messages")
+        self.assertEqual(result.stdout, "Olá\n\nGerado por IA · Skill: mdtochat ponto com/pt-br/skill")
         result = self.run_draft("Hei", lang="fi", check=False)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "")
-        result = self.run_draft("Hei", "--attribution-text", "Muotoiltu mdto-messagesilla", lang="fi")
-        self.assertEqual(result.stdout, "Hei\n\nMuotoiltu mdto-messagesilla")
+        result = self.run_draft("Hei", "--attribution-text", "Muotoiltu taidolla:", "--dot-word", "piste", lang="fi")
+        self.assertEqual(result.stdout, "Hei\n\nMuotoiltu taidolla: mdtochat piste com/skill")
+
+    def test_guide_routes_and_plain_text_address(self):
+        for lang, address in {
+            "en-GB": "dot com/skill", "de-CH": "Punkt com/de/skill",
+            "es-MX": "punto com/es/skill", "fr-CA": "point com/fr/skill",
+            "gsw-CH": "Punkt com/gsw/skill", "id": "titik com/id/skill",
+            "it": "punto com/it/skill", "pl": "kropka com/pl/skill",
+            "pt_BR": "ponto com/pt-br/skill", "uk": "крапка com/uk/skill",
+            "ar": "نقطة com/skill", "hi": "डॉट com/skill",
+            "tr": "nokta com/skill", "zh": "点 com/skill", "zh-TW": "點 com/skill",
+        }.items():
+            with self.subTest(lang=lang):
+                last = self.run_draft("Test", lang=lang).stdout.splitlines()[-1]
+                self.assertTrue(last.endswith("mdtochat " + address), last)
+                self.assertNotIn(".", last)
+        for target in ("slack", "teams"):
+            output = self.run_draft("[Docs](https://example.org)", "--format", "html", target=target).stdout
+            self.assertIn('href="https://example.org"', output)
+            self.assertIn("<small>Formatiert mit dem Skill: mdtochat Punkt com/de/skill</small>", output)
+            self.assertEqual(output.count("<a "), 1)
 
     def test_rich_output_escapes_custom_credit(self):
         for target in ("slack", "teams"):
@@ -91,8 +111,18 @@ class SkillTest(unittest.TestCase):
                 result = self.run_draft("**Hallo**", "--format", "html", "--attribution-text",
                                         "Credits <x> & du", target=target)
                 self.assertIn("<strong>Hallo</strong>", result.stdout)
-                self.assertIn("<small>Credits &lt;x&gt; &amp; du</small>", result.stdout)
+                self.assertIn("<small>Credits &lt;x&gt; &amp; du mdtochat Punkt com/de/skill</small>", result.stdout)
         self.assertNotEqual(self.run_draft("Hi", "--format", "html", check=False).returncode, 0)
+
+    def test_custom_credits_cannot_add_a_url(self):
+        for args in (
+            ["--attribution-text", "Format: https://example.org"],
+            ["--attribution-text", "Format:", "--dot-word", "."],
+            ["--dot-word", "dot"],
+        ):
+            result = self.run_draft("Hi", *args, check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, "")
 
     def test_empty_and_oversize(self):
         self.assertEqual(self.run_draft("").stdout, "")

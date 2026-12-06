@@ -3,6 +3,7 @@
 import argparse
 import html
 import sys
+import unicodedata
 from pathlib import Path
 from typing import get_args
 
@@ -15,24 +16,28 @@ MESSENGERS = tuple(target for target in get_args(Target) if target not in ("plai
 RICH_TARGETS = ("slack", "teams")
 MAX_CHARACTERS = 8_000
 
-# Each pair contains the AI authorship statement and the formatter credit.
+# AI and neutral prefixes, followed by the spoken domain separator.
 CREDITS = {
-    "ar": ("أُنشئ بالذكاء الاصطناعي", "تنسيق mdto-messages"),
-    "de": ("KI-generiert", "Formatiert mit mdto-messages"),
-    "en": ("AI-generated", "Formatted with mdto-messages"),
-    "es": ("Generado con IA", "Formato con mdto-messages"),
-    "fr": ("Généré par IA", "Mis en forme avec mdto-messages"),
-    "gsw": ("Mit KI erstellt", "Mit mdto-messages formatiert"),
-    "hi": ("एआई से तैयार", "mdto-messages से फ़ॉर्मैट किया गया"),
-    "id": ("Dibuat dengan AI", "Diformat dengan mdto-messages"),
-    "it": ("Generato con l’IA", "Formattato con mdto-messages"),
-    "pl": ("Wygenerowano za pomocą AI", "Sformatowano przy użyciu mdto-messages"),
-    "pt": ("Gerado por IA", "Formatado com mdto-messages"),
-    "tr": ("Yapay zekâ ile oluşturuldu", "mdto-messages ile biçimlendirildi"),
-    "uk": ("Створено за допомогою ШІ", "Відформатовано за допомогою mdto-messages"),
-    "zh": ("由 AI 生成", "由 mdto-messages 排版"),
-    "zh-hant": ("由 AI 產生", "由 mdto-messages 排版"),
+    "ar": ("أُنشئ بالذكاء الاصطناعي · المهارة:", "نُسّق باستخدام المهارة:", "نقطة"),
+    "de": ("KI-generiert · Skill:", "Formatiert mit dem Skill:", "Punkt"),
+    "en": ("AI-generated · Skill:", "Formatted with the skill:", "dot"),
+    "es": ("Generado con IA · Skill:", "Formateado con el skill:", "punto"),
+    "fr": ("Généré par IA · Skill :", "Mis en forme avec le skill :", "point"),
+    "gsw": ("Mit KI erstellt · Skill:", "Mit em Skill formatiert:", "Punkt"),
+    "hi": ("एआई से तैयार · स्किल:", "इस स्किल से फ़ॉर्मैट किया गया:", "डॉट"),
+    "id": ("Dibuat dengan AI · Skill:", "Diformat dengan skill:", "titik"),
+    "it": ("Generato con l’IA · Skill:", "Formattato con la skill:", "punto"),
+    "pl": ("Wygenerowano za pomocą AI · Skill:", "Sformatowano za pomocą skilla:", "kropka"),
+    "pt": ("Gerado por IA · Skill:", "Formatado com o skill:", "ponto"),
+    "tr": ("Yapay zekâ ile oluşturuldu · Beceri:", "Bu beceriyle biçimlendirildi:", "nokta"),
+    "uk": ("Створено за допомогою ШІ · Навичка:", "Відформатовано за допомогою навички:", "крапка"),
+    "zh": ("由 AI 生成 · 技能：", "使用此技能排版：", "点"),
+    "zh-hant": ("由 AI 產生 · 技能：", "使用此技能排版：", "點"),
 }
+
+# mdtochat.com serves English at /skill and Portuguese at /pt-br/skill.
+GUIDE_PREFIX = {lang: f"/{lang}" for lang in ("de", "es", "fr", "gsw", "id", "it", "pl", "uk")}
+GUIDE_PREFIX["pt"] = "/pt-br"
 
 
 def credit_language(locale):
@@ -63,24 +68,36 @@ def main():
     parser.add_argument("--format", choices=("text", "html"), default="text")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--no-attribution", action="store_true")
-    group.add_argument("--attribution-text", help="One translated credit line for another language")
+    group.add_argument("--attribution-text", help="Translated credit prefix, before the guide address")
+    parser.add_argument("--dot-word", help="Spoken domain separator for a translated credit prefix")
     args = parser.parse_args()
     if args.format == "html" and args.target not in RICH_TARGETS:
         parser.error("HTML is available for Slack and Teams.")
     credit = ""
     known_credits = set()
-    if args.attribution_text is not None:
-        credit = args.attribution_text.strip()
-        if not credit or len(credit) > 160 or not credit.isprintable():
-            parser.error("Attribution must be one short, visible line.")
-    elif not args.no_attribution:
+    if args.dot_word is not None and args.attribution_text is None:
+        parser.error("--dot-word requires --attribution-text.")
+    if not args.no_attribution:
         lang = credit_language(args.lang)
-        if lang not in CREDITS:
+        if lang not in CREDITS and args.attribution_text is None:
             parser.error("Supply --attribution-text in the message language.")
-        ai, formatter = CREDITS[lang]
-        ai_credit = f"{ai} · {formatter}"
-        credit = ai_credit if args.provenance == "ai" else formatter
-        known_credits.update((ai_credit, formatter))
+        ai_prefix, formatter_prefix, dot = CREDITS.get(lang, CREDITS["en"])
+        if args.dot_word is not None:
+            dot = args.dot_word.strip()
+            if not 0 < len(dot) <= 32 or not all(unicodedata.category(c)[0] in "LM" for c in dot):
+                parser.error("The spoken domain separator must be a word.")
+        guide = f"mdtochat {dot} com{GUIDE_PREFIX.get(lang, '')}/skill"
+        if args.attribution_text is not None:
+            prefix = args.attribution_text.strip()
+            if (not prefix or len(prefix) > 160 or not prefix.isprintable()
+                    or any(c in prefix for c in "./@。．｡")):
+                parser.error("Attribution must be one short, visible prefix without a link.")
+            credit = f"{prefix} {guide}"
+        else:
+            ai_credit = f"{ai_prefix} {guide}"
+            formatter = f"{formatter_prefix} {guide}"
+            credit = ai_credit if args.provenance == "ai" else formatter
+            known_credits.update((ai_credit, formatter))
 
     try:
         # A Unicode scalar takes at most four UTF-8 bytes.

@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/mdto-messages)](https://www.npmjs.com/package/mdto-messages)
 
-Convert LLM Markdown to WhatsApp drafts, Telegram entities, Slack Block Kit, Discord messages, Teams and email HTML. One input can serve a chat composer, a bot or an email template. The TypeScript package runs offline in Node.js 20.19+ and in browser bundles.
+Format LLM Markdown for WhatsApp, Google Chat, Telegram, Slack, Discord, Microsoft Teams, Signal, Threema and Viber. Also generate Telegram entities, Slack Block Kit and email HTML. One input can serve a chat composer, a bot or an email template. The TypeScript package runs offline in Node.js 20.19+ and in browser bundles.
 
 ```sh
 npm install mdto-messages

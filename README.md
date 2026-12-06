@@ -17,6 +17,21 @@ Render an LLM’s Markdown response for the chat app or email editor where someo
 
 The [WhatsApp converter](https://mdtochat.com/whatsapp), [Google Chat converter](https://mdtochat.com/google-chat), [email converter](https://mdtoemail.com) and [plain-text converter](https://mdtoplaintext.com) use the TypeScript library in your browser. Paste Markdown into the converter and copy the formatted draft.
 
+## Use it as an agent skill
+
+Ask “Format your last answer for WhatsApp” or “Prepare this Markdown for Teams.” The skill supports all nine messenger drafts, including Signal and Discord. It returns text you can copy and can also produce rich HTML for Slack and Teams. AI-written drafts carry a short credit in the message language. For text of unknown or human authorship the credit describes the conversion only. Ask to omit it whenever needed.
+
+Use the versioned **skill ZIP** and its SHA-256 checksum from the corresponding [GitHub Release](https://github.com/jmeinke/mdto-messages/releases). For an unreleased change, download the skill artifact from the PR’s **Verify library** workflow and unpack the artifact wrapper to find the installable ZIP. The skill bundles the Python renderer and its dependencies. Running it requires Python 3.10+ and a host that allows code execution. The converter makes no network requests.
+
+| Host | Install the same skill |
+|---|---|
+| Claude | Upload the ZIP under **Customize → Skills → + → Create skill → Upload a skill** and enable code execution. [Claude guide](https://support.claude.com/en/articles/12512180-use-skills-in-claude) |
+| ChatGPT | In an eligible workspace, open **Plugins → Skills → Add → Upload from your computer**. Workspace settings control availability and sharing. [ChatGPT guide](https://help.openai.com/en/articles/20001066-skills-in-chatgpt) |
+| Codex | Extract the ZIP under `~/.agents/skills/` for personal use, or `.agents/skills/` in a project. [Codex guide](https://developers.openai.com/codex/skills/) |
+| Claude Code | Extract the ZIP under `~/.claude/skills/` or the project’s `.claude/skills/`. [Claude Code guide](https://code.claude.com/docs/en/skills) |
+
+To build the ZIP and checksum from a checkout, run `uv run --project packages/python --locked --python 3.12 python scripts/build-skill.py dist`. Install the built ZIP so the offline dependencies are included.
+
 ## Get started
 
 Choose the package for your application. Each implementation runs locally.

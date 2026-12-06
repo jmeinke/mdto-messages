@@ -141,7 +141,11 @@ export interface MessageBatch<T> {
   messages: T[];
   diagnostics: Diagnostic[];
 }
-/** Build JSON-ready bodies for a receiving platform without sending a message. */
+/**
+ * Build JSON-ready bodies for the target API. Send them in array order with your own client.
+ * A blank draft can yield an empty batch. Draft-only layout options are rejected.
+ * @throws ConversionError for invalid input, unsupported targets, limits or a strict-policy loss.
+ */
 export function toMessages<T extends ApiTarget>(
   markdown: string,
   target: T,

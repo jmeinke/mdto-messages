@@ -29,7 +29,7 @@ Pass the complete Markdown document to `convert`. WhatsApp and Google Chat use b
 
 For narrow chat bubbles, the AI draft profile and explicit `tableMode: "cards"` put each field on its own line. A bold first-cell title can identify the card. Choose `tableMode: "code"` for pipe-separated rows in a code block. [AI draft and table options](api.md#ai-generated-composer-drafts)
 
-A missing header uses its column number, an empty value displays as `—`, and a header-only table retains its headings. Named web links use `Label: URL` after destination validation. Email links keep the `Label (mailto:address)` form. A plain label matching the displayed hostname is omitted. The complete URL keeps its port, path, query and fragment. When emphasis ends with a named link, the closing marker follows the label and colon. A bare destination can appear without emphasis so the marker stays clear of the URL.
+A missing header uses its column number, an empty value displays as `—`, and a header-only table retains its headings. Named web links use `Label: URL` after destination validation. Email links keep the `Label (mailto:address)` form. A plain label matching the displayed hostname is omitted. With default options the URL retains its port, path, query and fragment. [AI draft cleanup](api.md) can remove recognized campaign parameters. When emphasis ends with a named link, the closing marker follows the label and colon. A bare destination can appear without emphasis so the marker stays clear of the URL.
 
 | Markdown | Generated WhatsApp and Google Chat text |
 |---|---|

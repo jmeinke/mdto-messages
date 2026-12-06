@@ -2,18 +2,11 @@
 
 [![npm version](https://img.shields.io/npm/v/mdto-messages)](https://www.npmjs.com/package/mdto-messages)
 
-Convert LLM Markdown to WhatsApp drafts, Telegram entities, Slack Block Kit, Discord messages, Teams and email HTML. One input can serve a chat composer, a bot or an email template. The TypeScript package runs offline in Node.js 20.19+ and in browser bundles.
+Format LLM Markdown for WhatsApp, Google Chat, Telegram, Slack, Discord, Microsoft Teams, Signal, Threema and Viber. Also generate Telegram entities, Slack Block Kit and email HTML. One input can serve a chat composer, a bot or an email template. The TypeScript package runs offline in Node.js 20.19+ and in browser bundles.
 
 ```sh
 npm install mdto-messages
 ```
-
-| Destination | Output for `**Ship** today` |
-|---|---|
-| WhatsApp / Google Chat draft | `*Ship* today` |
-| Email HTML fragment | `<p><strong>Ship</strong> today</p>` |
-| Telegram Bot API | Text `Ship today` and a bold entity at offset 0, length 4 |
-| Plain text | `Ship today` |
 
 Try the draft formatters for [WhatsApp](https://mdtochat.com/whatsapp) and [Google Chat](https://mdtochat.com/google-chat) in your browser.
 
@@ -26,8 +19,12 @@ Use `toMessages(markdown, target)` for ordered **message bodies**. Supported tar
 ```js
 import { convert, toMessages } from "mdto-messages";
 
-const draft = convert("**Ship** today", "whatsapp");
-console.log(draft.text); // *Ship* today
+const markdown = "## Release update\n\n| Task | Owner |\n| --- | --- |\n| Review | Sam |";
+const draft = convert(markdown, "whatsapp");
+console.log(draft.text);
+// *Release update*
+//
+// - Task: Review · Owner: Sam
 
 const telegram = toMessages("😀 **Ship**", "telegram");
 console.log(telegram.messages[0].entities);
@@ -36,6 +33,8 @@ console.log(telegram.messages[0].entities);
 const slack = toMessages("- Review\n- Ship", "slack");
 console.log(slack.messages[0].blocks[0].type); // rich_text
 ```
+
+For AI answers containing formulas or source citations, pass `{ aiDraft: true }` to `convert`. The [messenger skill](https://mdtochat.com/skill) uses the library to prepare drafts inside supported assistants.
 
 The default readable policy returns diagnostics when a target loses formatting. Use the strict policy when your application must reject such input. Each call accepts a bounded Markdown string, and clipboard access stays in the calling application.
 

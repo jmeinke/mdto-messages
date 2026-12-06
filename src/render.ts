@@ -578,6 +578,11 @@ class Renderer {
   }
 }
 
+/**
+ * Render one Markdown document for a composer. Defaults to plain text.
+ * Use the returned text for ordinary paste and html when the destination accepts rich paste.
+ * @throws ConversionError for invalid input, unsupported targets, limits or a strict-policy loss.
+ */
 export function convert(
   input: string,
   target: Target = "plaintext",

@@ -1,5 +1,6 @@
 import { diagnostics } from "./diagnostics.js";
 
+/** Composer destinations accepted by convert. API payloads use the smaller ApiTarget set. */
 export const Target = {
   Plaintext: "plaintext",
   HTML: "html",
@@ -18,6 +19,7 @@ export type Target = (typeof Target)[keyof typeof Target];
 export type Policy = "readable" | "compact" | "strict";
 export type TableMode = "auto" | "cards" | "code";
 export interface Options {
+  /** Default: readable. Compact reduces spacing; strict rejects detected formatting losses. */
   policy?: Policy;
   /** Input budget in UTF-16 code units. Defaults to 32,768; maximum 131,072. */
   maxInputLength?: number;
@@ -52,6 +54,7 @@ const errors: Record<ErrorCode, string> = {
   UNKNOWN_TARGET: "Unsupported destination for this operation.",
   LOSS: "Strict policy prevents a conversion that would lose formatting or content.",
 };
+/** Conversion failed. Branch on code rather than parsing the error message. */
 export class ConversionError extends Error {
   constructor(
     readonly code: ErrorCode,
@@ -76,7 +79,9 @@ export function unknownTarget(
 }
 export interface Result {
   target: Target;
+  /** Text to paste, or the plain-text clipboard alternative for a rich destination. */
   text: string;
+  /** Escaped HTML fragment for rich destinations. */
   html?: string;
   format: "html" | "text" | "markers";
   diagnostics: Diagnostic[];

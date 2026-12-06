@@ -2,6 +2,11 @@
 
 This project follows Semantic Versioning. During 0.x, a minor version may change the public contract. Patch versions preserve public signatures. Where a supported interface is replaced, the release notes will name its replacement and the first version containing it.
 
+## [0.6.1](https://github.com/jmeinke/mdto-messages/releases/tag/v0.6.1) - 2026-12-06
+
+- List all nine messenger draft targets in the npm and PyPI descriptions and include Google Chat in the PyPI keywords.
+- Add tested WhatsApp and Google Chat examples and clarify draft and API support, IDE documentation and runtime compatibility.
+
 ## [0.6.0](https://github.com/jmeinke/mdto-messages/releases/tag/v0.6.0) - 2026-12-06
 
 - Package the offline messenger skill for nine destinations. Choose the standard or no-attribution edition and install the ZIP in a supported assistant host.

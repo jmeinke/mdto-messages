@@ -1,4 +1,4 @@
-# Sending Telegram and Slack messages and building email drafts
+# Using converted drafts and API messages
 
 [Telegram entities](telegram.md) · [Slack blocks](slack.md) · [HTML email](email.md) · [Discord bodies](discord.md) · [WhatsApp drafts](whatsapp.md)
 
@@ -22,6 +22,21 @@ for (const body of batch.messages) {
 ```
 
 The [complete Node example](../examples/slack/send.ts) uses Slack’s WebClient. Its [offline transport check](../examples/slack/check.mjs) verifies the serialized request bodies. Each part includes a notification and screen-reader fallback. To override it, put `text: summary` after `...body`. Escape literal ampersands and angle brackets in your own summary for Slack. The SDK client, channel selection and retry handling belong to the caller.
+
+## Paste into Google Chat or prepare an API request
+
+For a person pasting into Chat, use the draft text. For an integration that posts a response, keep both fields of the API body so Google Chat interprets its formatting markers.
+
+```js
+import { convert, toMessages } from "mdto-messages";
+
+const markdown = "**Ready**";
+const draft = convert(markdown, "google-chat");
+console.log(draft.text); // *Ready*
+
+const [body] = toMessages(markdown, "google-chat").messages;
+console.log(body); // { text: "*Ready*", markupSyntax: "MARKUP_SYNTAX_CHAT" }
+```
 
 ## Create a multipart email
 

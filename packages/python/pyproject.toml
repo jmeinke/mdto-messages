@@ -4,16 +4,16 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mdto-messages"
-version = "0.6.0"
+version = "0.6.1"
 license = "MIT"
 license-files = ["LICENSE"]
 readme = "README.md"
 requires-python = ">=3.10"
-description = "Convert LLM Markdown to WhatsApp, Telegram entities, Slack Block Kit, Discord, Teams and email HTML."
+description = "Format LLM Markdown for WhatsApp, Google Chat, Telegram, Slack, Discord, Microsoft Teams, Signal, Threema and Viber. Also generate Telegram entities, Slack Block Kit and email HTML."
 authors = [{ name = "Jerome Meinke" }]
 keywords = [
     "markdown", "markdown-converter", "chatbot", "llm", "ai", "agent",
-    "whatsapp", "telegram", "telegram-bot", "telegram-entities", "slack", "block-kit",
+    "whatsapp", "google-chat", "telegram", "telegram-bot", "telegram-entities", "slack", "block-kit",
     "discord", "microsoft-teams", "threema", "viber", "signal", "html-email",
 ]
 classifiers = [

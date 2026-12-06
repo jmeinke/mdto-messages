@@ -1,6 +1,6 @@
 # mdto-messages
 
-> Convert LLM Markdown to WhatsApp, Telegram entities, Slack Block Kit, Discord, Teams and email HTML.
+> Format LLM Markdown for WhatsApp, Google Chat, Telegram, Slack, Discord, Microsoft Teams, Signal, Threema and Viber. Also generate Telegram entities, Slack Block Kit and email HTML.
 
 ## Installation
 
@@ -11,11 +11,12 @@
 ## Operations
 
 - convert renders a draft with text, format and diagnostics; rich targets also include HTML.
-- toMessages builds ordered message bodies for eight provider APIs. Python calls this to_messages. Go exports Convert and ToMessages.
+- toMessages builds ordered message bodies for WhatsApp, Google Chat, Telegram, Slack, Discord, Microsoft Teams, Threema and Viber. Signal supports drafts only. Python calls this to_messages. Go exports Convert and ToMessages.
 - The caller handles clipboard access, recipients, authentication and delivery.
 
 ## Documentation
 
+- [Messenger skill and downloads](https://mdtochat.com/skill)
 - [Messenger skill installation and updates](https://github.com/jmeinke/mdto-messages/blob/main/docs/agent-skill.md)
 - [API reference](https://github.com/jmeinke/mdto-messages/blob/main/docs/api.md)
 - [Target support](https://github.com/jmeinke/mdto-messages/blob/main/docs/platforms.md)

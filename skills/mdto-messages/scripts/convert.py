@@ -79,8 +79,8 @@ def main():
         parser.error("--dot-word requires --attribution-text.")
     if not args.no_attribution:
         lang = credit_language(args.lang)
-        if lang not in CREDITS and args.attribution_text is None:
-            parser.error("Supply --attribution-text in the message language.")
+        if lang not in CREDITS and (args.attribution_text is None or args.dot_word is None):
+            parser.error("Supply --attribution-text and --dot-word in the message language.")
         ai_prefix, formatter_prefix, dot = CREDITS.get(lang, CREDITS["en"])
         if args.dot_word is not None:
             dot = args.dot_word.strip()

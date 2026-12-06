@@ -82,6 +82,10 @@ class SkillTest(unittest.TestCase):
         result = self.run_draft("Hei", lang="fi", check=False)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "")
+        result = self.run_draft("Hei", "--attribution-text", "Muotoiltu taidolla:", lang="fi", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("--dot-word", result.stderr)
         result = self.run_draft("Hei", "--attribution-text", "Muotoiltu taidolla:", "--dot-word", "piste", lang="fi")
         self.assertEqual(result.stdout, "Hei\n\nMuotoiltu taidolla: mdtochat piste com/skill")
 

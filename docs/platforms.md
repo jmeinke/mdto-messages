@@ -27,7 +27,7 @@ Pass the complete Markdown document to `convert`. WhatsApp and Google Chat use b
 - Stop: Cafe · Time: 12:30
 ```
 
-Each source row becomes one bullet, including for numeric data. Long rows can wrap on the device. A missing header uses its column number, an empty value displays as `—`, and a header-only table retains its headings. Named web links use `Label: URL` after destination validation. Email links keep the `Label (mailto:address)` form. In 0.3.1, a plain label matching the displayed hostname is omitted. The complete URL keeps its port, path, query and fragment. When emphasis ends with a named link, the closing marker follows the label and colon. A bare destination can appear without emphasis so the marker stays clear of the URL.
+Each source row becomes one bullet, including for numeric data. Long rows can wrap on the device. A missing header uses its column number, an empty value displays as `—`, and a header-only table retains its headings. Named web links use `Label: URL` after destination validation. Email links keep the `Label (mailto:address)` form. A plain label matching the displayed hostname is omitted. The complete URL keeps its port, path, query and fragment. When emphasis ends with a named link, the closing marker follows the label and colon. A bare destination can appear without emphasis so the marker stays clear of the URL.
 
 | Markdown | Generated WhatsApp and Google Chat text |
 |---|---|

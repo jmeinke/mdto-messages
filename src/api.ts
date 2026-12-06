@@ -19,6 +19,7 @@ export type Policy = "readable" | "compact" | "strict";
 export type TableMode = "auto" | "cards" | "code";
 export interface Options {
   policy?: Policy;
+  /** Input budget in UTF-16 code units. Defaults to 32,768; maximum 131,072. */
   maxInputLength?: number;
   /**
    * Opt-in readability pass for AI-generated drafts (math, citations, code

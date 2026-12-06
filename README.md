@@ -19,20 +19,7 @@ The [WhatsApp converter](https://mdtochat.com/whatsapp), [Google Chat converter]
 
 ## Use it as an agent skill
 
-Ask “Format your last answer for WhatsApp” or “Prepare this Markdown for Teams.” The skill supports all nine messenger drafts, including Signal and Discord. It returns text you can copy and can also produce rich HTML for Slack and Teams. By default, AI-written drafts carry a short credit in the message language. For text of unknown or human authorship the credit describes the conversion only. The credit uses `mdtochat[.]com` in the guide address and uses italics where the paste format supports them. It points to the guide in the message language when available, otherwise to the English guide. Ask to omit it whenever needed.
-
-Use the versioned **skill ZIP** and its SHA-256 checksum from the corresponding [GitHub Release](https://github.com/jmeinke/mdto-messages/releases). For an unreleased change, download the skill artifact from the PR’s **Verify library** workflow and unpack the artifact wrapper to find the installable ZIP. The skill bundles the Python renderer and its dependencies. Running it requires Python 3.10+ and a host that allows code execution. The converter makes no network requests.
-
-| Host | Install the same skill |
-|---|---|
-| Claude | Upload the ZIP under **Customize → Skills → + → Create skill → Upload a skill** and enable code execution. [Claude guide](https://support.claude.com/en/articles/12512180-use-skills-in-claude) |
-| ChatGPT | In an eligible workspace, open **Plugins → Skills → Add → Upload from your computer**. Workspace settings control availability and sharing. [ChatGPT guide](https://help.openai.com/en/articles/20001066-skills-in-chatgpt) |
-| Codex | Extract the ZIP under `~/.agents/skills/` for personal use, or `.agents/skills/` in a project. [Codex guide](https://developers.openai.com/codex/skills/) |
-| Claude Code | Extract the ZIP under `~/.claude/skills/` or the project’s `.claude/skills/`. [Claude Code guide](https://code.claude.com/docs/en/skills) |
-
-Choose `mdto-messages-skill-no-attribution-v<VERSION>.zip` to omit the credit for every new draft, including in fresh chats. Both editions have the same skill name. Install one edition at a time and choose that edition again when updating. For local installations, set `MDTO_ATTRIBUTION=0` in the environment of the host running the skill to disable the credit, or `1` to enable it. Per-request `--no-attribution` takes precedence. Existing citations and author credits are preserved.
-
-To build both ZIPs and their checksums from a checkout, run `uv run --project packages/python --locked --python 3.12 python scripts/build-skill.py dist`. Install the built ZIP so the offline dependencies are included.
+Ask “Format your last answer for WhatsApp” to get a copyable draft. The skill supports nine messengers, with rich paste for Slack and Teams. [Install, update or choose the edition without a credit](docs/agent-skill.md).
 
 ## Get started
 
@@ -129,7 +116,7 @@ Composer behavior varies by app and version. The repository tests output and req
 
 Node 20.19 and Python 3.10 are compatibility floors for existing applications. CI also exercises Node 24 and Python 3.12, 3.13 and 3.14. For a new deployment, choose a runtime receiving security updates from its provider.
 
-Median conversion time for the 4,640-byte workload was 0.375 ms in TypeScript, 0.266 ms in Go and 3.696 ms in Python on an Apple M5 Max. The full 0.3.0 browser ESM bundle measures 104.7 KiB minified and 37.9 KiB gzipped. Node.js and bundled browser ESM are tested; Bun, Deno and edge workers are outside the CI matrix. [Workload and measurements](docs/benchmarks/README.md)
+CI covers Node.js and bundled browser ESM. Bun, Deno and edge workers are outside the CI matrix.
 
 Before 1.0, we plan to verify representative drafts in the receiving apps and document which output details consumers can rely on across releases. We will group planned changes to rendered output into minor releases and reserve patches for corrections to existing behavior.
 

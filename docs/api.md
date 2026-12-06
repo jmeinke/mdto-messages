@@ -28,7 +28,7 @@ Go exposes the options through `ConvertWith(input, target, opts)` and `ToMessage
 
 ## Options and errors
 
-The readable policy preserves paragraph spacing. Compact reduces it. Strict rejects detected formatting losses. TypeScript uses `{ policy: "strict" }`, Python uses `policy="strict"`, and Go accepts an `mdto.Options` value through `ConvertWith` and `ToMessagesWith`. The maximum input length defaults to 32,768 UTF-16 units and can be set from 1 through 131,072. TypeScript uses `maxInputLength`, Python uses `max_input_length`, and Go uses `MaxInputLength`. Independent node, depth, table, intermediate-work and output limits still apply. Set a smaller budget for user-facing preview fields.
+The readable policy preserves paragraph spacing. Compact reduces it. Strict rejects detected formatting losses. TypeScript uses `{ policy: "strict" }`, Python uses `policy="strict"`, and Go accepts an `mdto.Options` value through `ConvertWith` and `ToMessagesWith`. The input budget counts UTF-16 code units, even in Go and Python. For example, `😀` consumes two units. Use `maxInputLength` in TypeScript, `max_input_length` in Python or `MaxInputLength` in Go. Independent node, depth, table, intermediate-work and output limits still apply. Set a smaller budget for user-facing preview fields.
 
 Blank API drafts return no messages and an EMPTY_MESSAGE diagnostic under the readable policy. Single-body targets return a limit error for oversized content. Telegram, Slack and Discord can return multiple bodies. Preserve their order. Supply recipients, authentication and transport outside the library.
 

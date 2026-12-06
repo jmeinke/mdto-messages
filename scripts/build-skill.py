@@ -73,20 +73,23 @@ def main():
     args = parser.parse_args()
     version = json.loads((ROOT / "package.json").read_text())["version"]
     args.outdir.mkdir(parents=True, exist_ok=True)
-    artifact = args.outdir / f"mdto-messages-skill-v{version}.zip"
-    files = archive_files()
-    with zipfile.ZipFile(artifact, "w") as archive:
-        for name, source in sorted(files.items()):
-            # Fixed metadata and stored bytes make checksums independent of OS, zlib and mtime.
-            info = zipfile.ZipInfo(f"mdto-messages/{name.as_posix()}")
-            info.create_system = 3
-            info.external_attr = 0o100644 << 16
-            archive.writestr(info, source.read_bytes())
-    digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
-    artifact.with_suffix(".zip.sha256").write_text(
-        f"{digest}  {artifact.name}\n", encoding="ascii"
-    )
-    print(artifact)
+    files = {path: source.read_bytes() for path, source in archive_files().items()}
+    setting = Path("scripts/attribution-default.json")
+    for suffix, default in (("", (SKILL / setting).read_bytes()), ("-no-attribution", b"false\n")):
+        files[setting] = default
+        artifact = args.outdir / f"mdto-messages-skill{suffix}-v{version}.zip"
+        with zipfile.ZipFile(artifact, "w") as archive:
+            for name, content in sorted(files.items()):
+                # Fixed metadata and stored bytes make checksums independent of OS, zlib and mtime.
+                info = zipfile.ZipInfo(f"mdto-messages/{name.as_posix()}")
+                info.create_system = 3
+                info.external_attr = 0o100644 << 16
+                archive.writestr(info, content)
+        digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+        artifact.with_suffix(".zip.sha256").write_text(
+            f"{digest}  {artifact.name}\n", encoding="ascii"
+        )
+        print(artifact)
 
 
 if __name__ == "__main__":

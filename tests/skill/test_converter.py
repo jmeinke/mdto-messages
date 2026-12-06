@@ -12,11 +12,26 @@ RUNNER = Path(os.environ["MDTO_SKILL_DIR"]).resolve() / "scripts" / "convert.py"
 
 
 class SkillTest(unittest.TestCase):
-    def run_draft(self, source, *args, target="whatsapp", lang="de", check=True):
+    def run_draft(self, source, *args, target="whatsapp", lang="de", check=True, preference="1"):
+        env = os.environ.copy()
+        if preference is None:
+            env.pop("MDTO_ATTRIBUTION", None)
+        else:
+            env["MDTO_ATTRIBUTION"] = preference
         return subprocess.run(
             [sys.executable, "-I", "-S", str(RUNNER), "--target", target, "--lang", lang, *args],
-            input=source, capture_output=True, encoding="utf-8", check=check, timeout=10,
+            env=env, input=source, capture_output=True, encoding="utf-8", check=check, timeout=10,
         )
+
+    def test_persistent_attribution(self):
+        off = self.run_draft("Hei", lang="fi", preference="0")
+        self.assertEqual(off.stdout, "Hei")
+        self.assertEqual(self.run_draft("Hei", "--attribution-text", "Muotoiltu:", lang="fi", preference="0").stdout, "Hei")
+        self.assertEqual(self.run_draft("Hi", "--no-attribution", preference="1").stdout, "Hi")
+        self.assertEqual(self.run_draft("[Author](https://example.org)", "--format", "html", target="teams", preference="0").stdout,
+                         '<p><a href="https://example.org">Author</a></p>')
+        expected = "Hi" if os.environ.get("MDTO_SKILL_EXPECT_ATTRIBUTION") == "0" else "Hi\n\n_Formatiert mit dem Skill: mdtochat[.]com/de/skill_"
+        self.assertEqual(self.run_draft("Hi", preference=None).stdout, expected)
 
     def test_authorship_and_repeated_credit(self):
         credit = "KI-generiert · Skill: mdtochat[.]com/de/skill"

@@ -1,5 +1,6 @@
 """Contract tests against an extracted skill release, using only its Python files."""
 
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -51,8 +52,21 @@ class SkillTest(unittest.TestCase):
                 self.assertIn("Hallo", output)
         for target in ("slack", "teams"):
             result = self.run_draft("> [!TIP]\n> **Bring a coat**", "--no-attribution",
-                                    "--format", "html", target=target)
+                                    "--format", "html", target=target, lang="en")
             self.assertEqual(result.stdout, "<blockquote><p>Tip: <strong>Bring a coat</strong></p></blockquote>")
+
+    def test_tip_label_in_message_language(self):
+        profiles = Path(__file__).resolve().parents[2] / "spec/profiles.json"
+        example = next(p for p in json.loads(profiles.read_text(encoding="utf-8"))
+                       if p["name"] == "WhatsApp AI draft renders the full German 37-percent rule example")
+        expected = example["text"].replace("Tip:", "Tipp:", 1)
+        self.assertIn("Tipp: *Die Faustregel", expected)
+        self.assertEqual(self.run_draft(example["input"], "--no-attribution", lang="de-AT").stdout, expected)
+        source = "> [!TIP]\n> **Next**\n\nLiteral Tip: and `[!TIP]`"
+        for lang, label in (("en-US", "Tip:"), ("de_DE", "Tipp:")):
+            output = self.run_draft(source, "--format", "html", target="teams", lang=lang).stdout
+            self.assertIn(f"{label} <strong>Next</strong>", output)
+            self.assertIn("Literal Tip: and <code>[!TIP]</code>", output)
 
     def test_bom_and_locale_variants(self):
         output = self.run_draft("\ufeff# Titel", "--provenance", "ai", lang="de_DE").stdout

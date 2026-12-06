@@ -96,7 +96,7 @@ def main():
             source, previous = existing_credit(source, known_credits | {credit})
             if previous and args.provenance != "ai":
                 credit = previous
-        result = convert(source, args.target, ai_draft=True,
+        result = convert(source, args.target, ai_draft=True, language=args.lang,
                          table_mode="auto" if args.target == "teams" else "cards",
                          max_input_length=MAX_CHARACTERS * 2)
     except (UnicodeDecodeError, ConversionError) as error:

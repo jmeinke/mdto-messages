@@ -51,7 +51,7 @@ def package_plugins(skill, outdir, variant, version):
         files = {
             **skill,
             "LICENSE": skill["skills/mdto-messages/LICENSE"],
-            "assets/icon.png": (ROOT / "plugins/assets/icon.png").read_bytes(),
+            "assets/icon.png": skill["skills/mdto-messages/assets/icon.png"],
         }
         # Ship just the manifest, plugin readme and checked-in listing assets.
         manifest = json.loads((template / manifest_path).read_text(encoding="utf-8"))

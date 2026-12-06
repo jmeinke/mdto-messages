@@ -46,6 +46,8 @@ def verify_package(package, platform, version, skill, attribution):
             if not asset.startswith("assets/"):
                 raise ValueError(f"Invalid listing asset path: {icon}")
             data = archive.read(asset)
+            if data != skill[SKILL_ROOT + "assets/icon.png"]:
+                raise ValueError(f"Listing icon differs from the bundled skill icon: {icon}")
             if data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
                 raise ValueError(f"Invalid PNG header for {asset}")
             width, height = struct.unpack(">II", data[16:24])

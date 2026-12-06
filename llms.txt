@@ -16,6 +16,7 @@
 
 ## Documentation
 
+- [Messenger skill installation and updates](https://github.com/jmeinke/mdto-messages/blob/main/docs/agent-skill.md)
 - [API reference](https://github.com/jmeinke/mdto-messages/blob/main/docs/api.md)
 - [Target support](https://github.com/jmeinke/mdto-messages/blob/main/docs/platforms.md)
 - [Telegram entities](https://github.com/jmeinke/mdto-messages/blob/main/docs/telegram.md)

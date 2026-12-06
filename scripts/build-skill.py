@@ -24,8 +24,17 @@ def archive_files():
             files[VENDOR / path.relative_to(PYTHON / "src")] = path
 
     lock = subprocess.check_output(
-        ["uv", "export", "--project", str(PYTHON), "--locked", "--format", "pylock.toml",
-         "--no-emit-project", "--no-default-groups"],
+        [
+            "uv",
+            "export",
+            "--project",
+            str(PYTHON),
+            "--locked",
+            "--format",
+            "pylock.toml",
+            "--no-emit-project",
+            "--no-default-groups",
+        ],
         text=True,
     )
     for package in tomllib.loads(lock)["packages"]:
@@ -36,7 +45,11 @@ def archive_files():
             if path.is_absolute() or ".." in path.parts or "__pycache__" in path.parts:
                 continue  # Environment-specific launchers and bytecode.
             if path.parts[0].endswith(".dist-info") and path.name in {
-                "INSTALLER", "RECORD", "REQUESTED", "direct_url.json", "uv_cache.json"
+                "INSTALLER",
+                "RECORD",
+                "REQUESTED",
+                "direct_url.json",
+                "uv_cache.json",
             }:
                 continue
             files[VENDOR / path] = Path(path.locate())
@@ -59,7 +72,9 @@ def main():
             info.external_attr = 0o100644 << 16
             archive.writestr(info, source.read_bytes())
     digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
-    artifact.with_suffix(".zip.sha256").write_text(f"{digest}  {artifact.name}\n", encoding="ascii")
+    artifact.with_suffix(".zip.sha256").write_text(
+        f"{digest}  {artifact.name}\n", encoding="ascii"
+    )
     print(artifact)
 
 

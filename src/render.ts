@@ -367,15 +367,15 @@ class Renderer {
     const label = calloutLabel(first.raw);
     if (!label) return value;
     const marker = /^\[![A-Za-z]+\][ \t]*(?:\r?\n)*/;
-    const replace = (text: string) =>
+    const replace = (text: string, hasInlineSibling = false) =>
       text.replace(marker, (found) =>
-        found.length === text.length ? label + ":" : label + ": ",
+        hasInlineSibling || found.length < text.length ? label + ": " : label + ":",
       );
     const quote = value.nodes[0];
     const paragraph = quote?.children[0];
     const node = paragraph?.kind === "p" ? paragraph.children[0] : undefined;
     if (node?.kind === "text" && marker.test(node.text!)) {
-      const children = [{ ...node, text: replace(node.text!) }];
+      const children = [{ ...node, text: replace(node.text!, paragraph!.children.length > 1) }];
       quote.children = [
         { ...paragraph!, children: [...children, ...paragraph!.children.slice(1)] },
         ...quote.children.slice(1),

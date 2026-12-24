@@ -50,12 +50,12 @@ test("simple math becomes Unicode and unknown math stays verbatim", () => {
   assert.equal(draft(String.raw`$x/\frac{1}{20}^2$`).text, "x/(1/20)²");
   assert.equal(draft(String.raw`$\xrightarrow{n \to \infty}$`).text, "—[n → ∞]→");
   for (const source of [
-    "$\\frac{a+b}{c}$",
-    "$\\xrightarrow{\\sqrt{x}}$",
+    "$\\frac{a+\\unknown}{c}$",
+    "$\\xrightarrow{\\sqrt{}}$",
     "$2{,}x$",
-    "\\(\\sqrt{2}\\)",
-    "$x^{ab}$",
-    "\\[x^\\alpha\\]",
+    "\\(\\sqrt{2\\)",
+    "$x^{}$",
+    "\\[x^\\unknown\\]",
   ])
     assert.equal(draft("See " + source + " here").text, "See " + source + " here");
 });
@@ -234,4 +234,27 @@ test("oversized paired formulas stay literal including Markdown punctuation", ()
     const source = open + expression + close;
     assert.equal(draft(source).text, source);
   }
+});
+
+test("nested calculus preserves both bounds and grouping", () => {
+  assert.equal(draft("$$\\int_1^{\\infty} \\sqrt{1 + \\frac{1}{x^4}} \\, dx$$").text,
+    "∫[1, ∞] √(1 + (1/x⁴)) dx");
+});
+
+test("math cannot synthesize tags or channel mentions", () => {
+  for (const target of ["plaintext", "html", "slack"]) {
+    for (const raw of ["$<\\text{img src=x onerror=alert(1)}>$", "$\\lt\\text{!channel}\\gt$"]) {
+      const result = draft(raw, target);
+      assert.equal(result.text, raw);
+      if (result.html) assert.doesNotMatch(result.html, /<img|<!channel>/i);
+    }
+  }
+});
+
+test("math groups are bounded independently of the byte budget", () => {
+  const root = n => "$" + "\\sqrt{".repeat(n) + "x" + "}".repeat(n) + "$";
+  assert.equal(draft(root(16)).text, "√(".repeat(16) + "x" + ")".repeat(16));
+  assert.equal(draft(root(17)).text, root(17));
+  const oversized = "$\\text{" + "漢".repeat(340) + "}$";
+  assert.equal(draft(oversized).text, oversized);
 });

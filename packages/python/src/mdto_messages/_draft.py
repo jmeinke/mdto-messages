@@ -1,6 +1,7 @@
 """Opt-in AI draft helpers. Every rewrite is bounded and fails closed to the source."""
 
 import re
+import unicodedata
 
 from markdown_it.rules_block.state_block import StateBlock
 from markdown_it.rules_block.table import escapedSplit, getLine, table
@@ -14,7 +15,12 @@ _MATH_WORDS = frozenset(
     ["sin", "cos", "tan", "log", "ln", "exp", "lim", "max", "min", "mod"]
 )
 
-_SUPERSCRIPT = dict(zip("0123456789+-=()ni", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ"))
+_SUPERSCRIPT = dict(
+    zip(
+        "0123456789+-=()niabcdefghjklmoprtuvwxyz",
+        "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱᵃᵇᶜᵈᵉᶠᵍʰʲᵏˡᵐᵒᵖʳᵗᵘᵛʷˣʸᶻ",
+    )
+)
 _SUBSCRIPT = dict(
     zip("0123456789+-=()aehijklmnoprstuvx", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ")
 )
@@ -47,18 +53,167 @@ _COMMANDS = {
     "beta": "β",
     "gamma": "γ",
     "delta": "δ",
-    "epsilon": "ε",
+    "epsilon": "ϵ",
     "theta": "θ",
     "lambda": "λ",
     "mu": "μ",
     "pi": "π",
     "sigma": "σ",
     "tau": "τ",
-    "phi": "φ",
+    "phi": "ϕ",
     "omega": "ω",
     "Delta": "Δ",
     "Sigma": "Σ",
     "Omega": "Ω",
+    "zeta": "ζ",
+    "eta": "η",
+    "iota": "ι",
+    "kappa": "κ",
+    "nu": "ν",
+    "xi": "ξ",
+    "omicron": "ο",
+    "rho": "ρ",
+    "upsilon": "υ",
+    "chi": "χ",
+    "psi": "ψ",
+    "varepsilon": "ε",
+    "vartheta": "ϑ",
+    "varphi": "φ",
+    "varrho": "ϱ",
+    "varpi": "ϖ",
+    "varsigma": "ς",
+    "Gamma": "Γ",
+    "Theta": "Θ",
+    "Lambda": "Λ",
+    "Xi": "Ξ",
+    "Pi": "Π",
+    "Upsilon": "Υ",
+    "Phi": "Φ",
+    "Psi": "Ψ",
+    "int": "∫",
+    "iint": "∬",
+    "iiint": "∭",
+    "oint": "∮",
+    "prod": "∏",
+    "coprod": "∐",
+    "bigcup": "⋃",
+    "bigcap": "⋂",
+    "nabla": "∇",
+    "ell": "ℓ",
+    "hbar": "ℏ",
+    "Re": "ℜ",
+    "Im": "ℑ",
+    "prime": "′",
+    "degree": "°",
+    "circ": "∘",
+    "angle": "∠",
+    "perp": "⊥",
+    "parallel": "∥",
+    "triangle": "△",
+    "forall": "∀",
+    "exists": "∃",
+    "nexists": "∄",
+    "emptyset": "∅",
+    "varnothing": "∅",
+    "subset": "⊂",
+    "supset": "⊃",
+    "subseteq": "⊆",
+    "supseteq": "⊇",
+    "notin": "∉",
+    "ni": "∋",
+    "cup": "∪",
+    "cap": "∩",
+    "setminus": "∖",
+    "mid": "∣",
+    "land": "∧",
+    "lor": "∨",
+    "wedge": "∧",
+    "vee": "∨",
+    "neg": "¬",
+    "top": "⊤",
+    "bot": "⊥",
+    "equiv": "≡",
+    "sim": "∼",
+    "simeq": "≃",
+    "cong": "≅",
+    "propto": "∝",
+    "ll": "≪",
+    "gg": "≫",
+    "lt": "<",
+    "gt": ">",
+    "div": "÷",
+    "ast": "∗",
+    "star": "⋆",
+    "bullet": "•",
+    "oplus": "⊕",
+    "otimes": "⊗",
+    "odot": "⊙",
+    "mapsto": "↦",
+    "gets": "←",
+    "Leftarrow": "⇐",
+    "Leftrightarrow": "⇔",
+    "implies": "⇒",
+    "iff": "⇔",
+    "longrightarrow": "⟶",
+    "longleftarrow": "⟵",
+    "Longrightarrow": "⟹",
+    "uparrow": "↑",
+    "downarrow": "↓",
+    "nearrow": "↗",
+    "searrow": "↘",
+    "dots": "…",
+    "vdots": "⋮",
+    "ddots": "⋱",
+    "langle": "⟨",
+    "rangle": "⟩",
+    "lceil": "⌈",
+    "rceil": "⌉",
+    "vert": "|",
+    "Vert": "‖",
+    "lvert": "|",
+    "rvert": "|",
+    "lVert": "‖",
+    "rVert": "‖",
+    "lbrace": "{",
+    "rbrace": "}",
+    "sin": "sin",
+    "cos": "cos",
+    "tan": "tan",
+    "cot": "cot",
+    "sec": "sec",
+    "csc": "csc",
+    "arcsin": "arcsin",
+    "arccos": "arccos",
+    "arctan": "arctan",
+    "sinh": "sinh",
+    "cosh": "cosh",
+    "tanh": "tanh",
+    "coth": "coth",
+    "log": "log",
+    "ln": "ln",
+    "lg": "lg",
+    "exp": "exp",
+    "lim": "lim",
+    "max": "max",
+    "min": "min",
+    "mod": "mod",
+    "det": "det",
+    "dim": "dim",
+    "gcd": "gcd",
+    "sup": "sup",
+    "inf": "inf",
+    "arg": "arg",
+    "ker": "ker",
+    "deg": "deg",
+    "hom": "hom",
+    "Pr": "Pr",
+    "quad": " ",
+    "qquad": " ",
+    "enspace": " ",
+    "thinspace": " ",
+    "medspace": " ",
+    "thickspace": " ",
+    "bmod": "mod",
 }
 _MAX_CANDIDATES = 8
 
@@ -144,91 +299,269 @@ def math_rule(state: StateInline, silent: bool) -> bool:
         return False
     stop = close + len(closer)
     if not silent:
+        scalar = (
+            opener == "$"
+            and re.fullmatch("[0-9]+", src[inner_start:close])
+            and re.fullmatch(
+                r"[^.!?\n$]{0,120} (Radius von|Radius|größer als|kleiner als|gleich|gegen|radius of|greater than|less than|equal to|approaches|tends to) ",
+                state.pending,
+            )
+            and state.tokens
+            and state.tokens[-1].type == "math_inline"
+            and re.search(r"[=<>]|\\(?:ge|le|pi)\b", state.tokens[-1].content)
+        )
         token = state.push("math_inline", "", 0)
         token.content = src[inner_start:close]
-        token.markup = opener
+        token.markup = "" if scalar else opener
         token.meta = {"raw": src[pos:stop]}
     state.pos = stop
     return True
 
 
+_BLACKBOARD = dict(zip("RCNZQPH", "ℝℂℕℤℚℙℍ"))
+
+
+def _operand(value: str) -> str:
+    if (
+        value == "∞"
+        or re.fullmatch("[0-9]+", value)
+        or (value[0].isalpha() and all(x in "⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉" for x in value[1:]))
+    ):
+        return value
+    return f"({value})"
+
+
 def convert_math(inner: str) -> str | None:
-    """Translate simple expressions to Unicode, or None to keep the source literally."""
-    s = inner.strip()
-    if not s or len(inner) > _MATH_MAX or len(inner.encode("utf-8")) > _MATH_MAX:
+    """Parse bounded groups with a shared cursor. Reject the entire span on failure."""
+    if len(inner) > _MATH_MAX or len(inner.encode()) > _MATH_MAX:
         return None
-    out = []
     i = 0
-    while i < len(s):
-        ch = s[i]
-        if ch == "\\":
-            command = re.match(r"\\([A-Za-z]+)", s[i:])
-            if command and command[1] == "frac":
-                # Atomic operands and explicit grouping preserve precedence.
-                args = re.match(
-                    r"\{([A-Za-z]|[0-9]+)\}\{([A-Za-z]|[0-9]+)\}",
-                    s[i + len(command[0]) :],
-                )
-                if not args:
+
+    markup = re.compile(r"<(?:/?[A-Za-z]|[!@#])[^<>]*>")
+    if markup.search(inner):
+        return None
+
+    env = re.fullmatch(
+        r"\s*\\begin\{(aligned|matrix|pmatrix|bmatrix)\}(.*)\\end\{\1\}\s*",
+        inner,
+        re.DOTALL,
+    )
+    if env:
+        kind, contents = env.groups()
+        if r"\begin" in contents:
+            return None
+        rows = []
+        width = None
+        for row in contents.split(r"\\"):
+            if rows and row.lstrip().startswith("["):
+                return None
+            if kind == "aligned":
+                value = convert_math(row.replace("&", " "))
+                if not value:
                     return None
-                # A whole number followed by a numeric fraction may be a mixed number.
-                if (
-                    args[1].isdigit()
-                    and args[2].isdigit()
-                    and re.search(r"[0-9]\s*\Z", "".join(out))
+                rows.append(value)
+            else:
+                cells = []
+                for cell in row.split("&"):
+                    value = convert_math(cell)
+                    if not value or "," in value or ";" in value:
+                        return None
+                    cells.append(value)
+                if width is not None and width != len(cells):
+                    return None
+                width = len(cells)
+                rows.append(", ".join(cells))
+        matrix = "; ".join(rows)
+        if markup.search(matrix):
+            return None
+        if kind == "aligned":
+            return matrix
+        return f"({matrix})" if kind == "pmatrix" else f"[{matrix}]"
+
+    def append_symbol(out: str, value: str, named: bool) -> str:
+        if named and out and out[-1].isalnum():
+            out += " "
+        out += value
+        if named and i < len(inner) and (inner[i].isalnum() or inner[i] == "\\"):
+            out += " "
+        return out
+
+    def spaces():
+        nonlocal i
+        while i < len(inner) and inner[i].isspace():
+            i += 1
+
+    def argument(depth: int, single: bool = False) -> str | None:
+        nonlocal i
+        spaces()
+        if inner.startswith("{", i):
+            i += 1
+            return parse(depth + 1)
+        if not single or i >= len(inner):
+            return None
+        if inner[i].isalnum():
+            i += 1
+            return inner[i - 1]
+        token = re.match(r"\\([A-Za-z]+)", inner[i:])
+        if not token:
+            return None
+        i += len(token[0])
+        return _COMMANDS.get(token[1])
+
+    def parse(depth: int) -> str | None:
+        nonlocal i
+        if depth > 16:
+            return None
+        out = ""
+        while i < len(inner) and inner[i] != "}":
+            ch = inner[i]
+            i += 1
+            if ch == "\\":
+                command = re.match("[A-Za-z]+", inner[i:])
+                if not command:
+                    if i >= len(inner) or inner[i] not in "%{}|,;: !":
+                        return None
+                    esc = inner[i]
+                    i += 1
+                    out += " " if esc in ",;: " else {"!": "", "|": "‖"}.get(esc, esc)
+                    continue
+                name = command[0]
+                i += len(name)
+                if re.fullmatch(r"left|right|[bB]igg?[lrm]?", name):
+                    spaces()
+                    if not re.match(
+                        r"[()[\]|]|\\(?:[{}|]|[lr]?(?:angle|floor|ceil|brace|vert|Vert)\b)",
+                        inner[i:],
+                    ):
+                        return None
+                elif name in ("text", "operatorname", "mathrm"):
+                    text = re.match(r"\s*\{([^{}]+)\}", inner[i:])
+                    if not text or not all(
+                        c.isalnum()
+                        or c in " .,;:!?'+=()/-"
+                        or unicodedata.category(c).startswith("M")
+                        for c in text[1]
+                    ):
+                        return None
+                    i += len(text[0])
+                    out = append_symbol(out, text[1], name == "operatorname")
+                elif name == "sqrt":
+                    spaces()
+                    index = re.match(r"\[([0-9]+)\]", inner[i:])
+                    if index:
+                        i += len(index[0])
+                    degree = index[1] if index else "2"
+                    radicand = argument(depth)
+                    if not radicand:
+                        return None
+                    out += {"2": "√", "3": "∛", "4": "∜"}.get(
+                        degree, f"root[{degree}]"
+                    ) + f"({radicand})"
+                elif name in ("frac", "tfrac", "dfrac", "binom"):
+                    a, b = argument(depth), argument(depth)
+                    if not a or not b:
+                        return None
+                    if name == "binom":
+                        out += f"C({a}, {b})"
+                    else:
+                        if (
+                            re.fullmatch("[0-9]+", a)
+                            and re.fullmatch("[0-9]+", b)
+                            and re.search(r"[0-9]\s*$", out)
+                        ):
+                            return None
+                        out += f"({_operand(a)}/{_operand(b)})"
+                elif name in ("mathbb", "xrightarrow", "xleftarrow"):
+                    label = argument(depth)
+                    if not label:
+                        return None
+                    if name == "mathbb":
+                        if label not in _BLACKBOARD:
+                            return None
+                        out += _BLACKBOARD[label]
+                    else:
+                        out += (
+                            f"—[{label}]→" if name == "xrightarrow" else f"←[{label}]—"
+                        )
+                elif name in _COMMANDS:
+                    value = _COMMANDS[name]
+                    out = append_symbol(out, value, value.isascii() and value.isalpha())
+                else:
+                    return None
+            elif ch in "^_":
+                out = out.rstrip()
+                arg = argument(depth, True)
+                if not out or not arg:
+                    return None
+                if ch == "^" and arg in ("∘", "′"):
+                    out += "°" if arg == "∘" else "′"
+                    continue
+                table = _SUPERSCRIPT if ch == "^" else _SUBSCRIPT
+                if ch == "_" and out.endswith("lim"):
+                    out += f"({arg})"
+                elif (
+                    ch == "_"
+                    and out[-1] in "∫∬∭∮∑∏⋃⋂"
+                    and re.match(r"\s*\^", inner[i:])
                 ):
-                    return None
-                out.append(f"({args[1]}/{args[2]})")
-                i += len(command[0]) + len(args[0])
-            elif command and command[1] == "xrightarrow":
-                arg = re.match(r"\{([^{}]+)\}", s[i + len(command[0]) :])
-                # Flat labels cannot recurse into another braced command.
-                label = convert_math(arg[1]) if arg else None
-                if not arg or not label:
-                    return None
-                out.append(f"—[{label}]→")
-                i += len(command[0]) + len(arg[0])
-            elif command and command[1] in _COMMANDS:
-                out.append(_COMMANDS[command[1]])
-                i += len(command[0])
-            elif i + 1 < len(s) and s[i + 1] in "%,;: ":
-                out.append("%" if s[i + 1] == "%" else " ")
+                    spaces()
+                    i += 1
+                    upper = argument(depth, True)
+                    if not upper:
+                        return None
+                    if (
+                        out.endswith("∑")
+                        and all(x in _SUBSCRIPT for x in arg)
+                        and all(x in _SUPERSCRIPT for x in upper)
+                    ):
+                        out += "".join(_SUBSCRIPT[x] for x in arg) + "".join(
+                            _SUPERSCRIPT[x] for x in upper
+                        )
+                    else:
+                        out += f"[{arg}, {upper}]"
+                else:
+                    out += (
+                        "".join(table[x] for x in arg)
+                        if all(x in table for x in arg)
+                        else f"{ch}({arg})"
+                    )
+            elif (
+                ch == "{"
+                and i >= 2
+                and inner[i - 2] in "0123456789"
+                and re.match(r",\}[0-9]", inner[i:])
+            ):
+                out += ","
                 i += 2
+            elif ch.isalpha():
+                start = i - 1
+                while i < len(inner) and inner[i].isalpha():
+                    i += 1
+                word = inner[start:i]
+                if len(word) > 2 and word not in _MATH_WORDS:
+                    return None
+                out += word
+            elif (
+                ch.isnumeric()
+                or ch.isspace()
+                or ch in "*+-=<>()[].,;:/|!'?∞≤≥≠±×÷·→∈∫∑−"
+            ):
+                out += ch
             else:
                 return None
-        elif (
-            s.startswith("{,}", i)
-            and 0 < i < len(s) - 3
-            and s[i - 1] in "0123456789"
-            and s[i + 3] in "0123456789"
-        ):
-            out.append(",")
-            i += 3
-        elif ch in "^_":
-            table = _SUPERSCRIPT if ch == "^" else _SUBSCRIPT
-            script = re.match(r"[\^_](?:\{([^{}]*)\}|(.))", s[i:], re.DOTALL)
-            if not out or not script:
+        if depth:
+            if i >= len(inner):
                 return None
-            arg = script[1] if script[1] is not None else script[2]
-            if not arg or any(c not in table for c in arg):
-                return None
-            out.append("".join(table[c] for c in arg))
-            i += len(script[0])
-        elif ch.isalpha():
-            end = i + 1
-            while end < len(s) and s[end].isalpha():
-                end += 1
-            word = s[i:end]
-            if len(word) > 2 and word not in _MATH_WORDS:
-                return None
-            out.append(word)
-            i = end
-        elif ch.isnumeric() or ch.isspace() or ch in "*+-=<>()[].,;:/|!'?":
-            out.append(ch)
             i += 1
-        else:
+        elif i != len(inner):
             return None
-    return " ".join("".join(out).split()).replace("⌊ ", "⌊").replace(" ⌋", "⌋") or None
+        out = " ".join(out.split())
+        for left, right in zip("⌊([", "⌋)]"):
+            out = out.replace(left + " ", left).replace(" " + right, right)
+        return out or None
+
+    result = parse(0)
+    return result if result and not markup.search(result) else None
 
 
 _CITATION = re.compile(r"【(\d{1,4})(?:[:：]\d{1,4})?†[^【】\n]{0,200}】")

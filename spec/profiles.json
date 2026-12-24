@@ -147,14 +147,14 @@
     ]
   },
   {
-    "name": "AI draft retains ambiguous mixed numbers and unsupported fractions",
+    "name": "AI draft retains ambiguous mixed numbers and groups compound fractions",
     "input": "$2\\frac{1}{2}$; $12 \\frac{3}{4}$; $5\\,\\frac{1}{3}$; $\\frac{a+b}{c}$; $\\frac{1}{2}$; $2 \\times \\frac{1}{2}$.",
     "target": "plaintext",
     "options": {
       "aiDraft": true
     },
     "hasTable": false,
-    "text": "$2\\frac{1}{2}$; $12 \\frac{3}{4}$; $5\\,\\frac{1}{3}$; $\\frac{a+b}{c}$; (1/2); 2 × (1/2).",
+    "text": "$2\\frac{1}{2}$; $12 \\frac{3}{4}$; $5\\,\\frac{1}{3}$; ((a+b)/c); (1/2); 2 × (1/2).",
     "html": null,
     "warnings": []
   },
@@ -616,13 +616,13 @@
     "warnings": []
   },
   {
-    "name": "AI draft unknown formula is literal",
+    "name": "AI draft definite integral",
     "input": "$$\\int_0^1 x^2 \\, dx$$",
     "target": "plaintext",
     "options": {
       "aiDraft": true
     },
-    "text": "$$\\int_0^1 x^2 \\, dx$$",
+    "text": "∫[0, 1] x² dx",
     "html": null,
     "warnings": []
   },
@@ -1095,5 +1095,557 @@
       "FORMAT_AS_TEXT",
       "TABLE_AS_ROWS"
     ]
+  },
+  {
+    "name": "AI draft equation and nearby scalar",
+    "input": "Bei $x = 1$ ist der Radius $1$. Paid $5$ cash.",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "Bei x = 1 ist der Radius 1. Paid $5$ cash.",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft scalar following pi",
+    "input": "Für $\\pi$ geht der Wert gegen $0$.",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "Für π geht der Wert gegen 0.",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft function with localized text",
+    "input": "$$f(x) = \\frac{1}{x} \\quad \\text{für } x \\ge 1$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "f(x) = (1/x) für x ≥ 1",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft surface area",
+    "input": "$$A = 2\\pi \\int_{1}^{\\infty} \\frac{1}{x} \\sqrt{1 + \\frac{1}{x^4}} \\, dx$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "A = 2π ∫[1, ∞] (1/x) √(1 + (1/x⁴)) dx",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft limit and evaluation",
+    "input": "$$V = \\pi \\lim_{a \\to \\infty} \\left[ -\\frac{1}{x} \\right]_{1}^{a} = \\pi \\approx 3{,}1416$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "V = π lim(a → ∞) [-(1/x)]₁ᵃ = π ≈ 3,1416",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft sized parentheses",
+    "input": "$\\bigl(f'(x)\\bigr)^2$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "(f'(x))²",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft nested ratios",
+    "input": "$$\\dfrac{1+\\tfrac{x}{y}}{b-c}^2$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "((1+(x/y))/(b-c))²",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft quadratic formula",
+    "input": "$$x_{1,2} = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "x_(1,2) = ((-b ± √(b²-4ac))/(2a))",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft extended symbols",
+    "input": "\\(\\forall x \\in \\mathbb{R}, \\sin^2(x)+\\cos^2(x)=1\\)",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "∀ x ∈ ℝ, sin²(x)+cos²(x)=1",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft roots and labels",
+    "input": "$\\sqrt[3]{x} \\xrightarrow{\\sqrt{x}} \\sqrt[4]{y} \\xleftarrow{a} \\sqrt[5]{z}$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "∛(x) —[√(x)]→ ∜(y) ←[a]— root[5](z)",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft probability",
+    "input": "$\\binom{n}{k} \\prod_{j=1}^n p_j$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "C(n, k) ∏[j=1, n] pⱼ",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft script notation",
+    "input": "$x^\\alpha + e^{i\\pi} + a^{ab} + a^b$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "x^(α) + e^(iπ) + aᵃᵇ + aᵇ",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft limits over series",
+    "input": "$\\sum_{n=1}^{\\infty} \\frac{1}{n^2}$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "∑[n=1, ∞] (1/n²)",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft operators",
+    "input": "$\\operatorname{rank}(A) \\le \\dim V \\quad \\mathrm{cm}^2$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "rank(A) ≤ dim V cm²",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft atomic math fallback 1",
+    "input": "$\\sqrt{\\frac{a}{\\foo}}$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$\\sqrt{\\frac{a}{\\foo}}$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft atomic math fallback 2",
+    "input": "$\\frac{1}{2$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$\\frac{1}{2$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft atomic math fallback 3",
+    "input": "$\\frac{<b>}{2}$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$\\frac{<b>}{2}$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft atomic math fallback 4",
+    "input": "$\\text{<img>}$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$\\text{<img>}$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft atomic math fallback 5",
+    "input": "$\\left x$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$\\left x$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft atomic math fallback 6",
+    "input": "$\\mathbb{X}$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$\\mathbb{X}$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft atomic math fallback 7",
+    "input": "$\\sqrt[]{}$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$\\sqrt[]{}$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft atomic math fallback 8",
+    "input": "$\\frac{}{1}$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$\\frac{}{1}$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft row matrix",
+    "input": "$\\begin{matrix}x & y\\end{matrix}$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "[x, y]",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft atomic math fallback 10",
+    "input": "$\\int_0^{}$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$\\int_0^{}$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft atomic math fallback 11",
+    "input": "$\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{x}}}}}}}}}}}}}}}}}$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{x}}}}}}}}}}}}}}}}}$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft atomic math fallback 12",
+    "input": "$\\tfrac{1}{\\constructor}$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$\\tfrac{1}{\\constructor}$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft atomic math fallback 13",
+    "input": "$2\\dfrac{1}{3}$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$2\\dfrac{1}{3}$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft atomic math fallback 14",
+    "input": "$1+\\sqrt{a}}$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$1+\\sqrt{a}}$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft separate named functions",
+    "input": "$a\\sin(x) + a\\cos x + a\\bmod n + 2\\sin\\theta$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "a sin(x) + a cos x + a mod n + 2 sin θ",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft implicit products",
+    "input": "$\\frac{1}{2x} + \\frac{a}{bc} + \\frac{2\\infty}{x}$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "(1/(2x)) + (a/(bc)) + ((2∞)/x)",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft equations followed by prices",
+    "input": "Bei $x > 5$ zahlst du $20$ Gebühr. If $x = 1$ you pay $5$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "Bei x > 5 zahlst du $20$ Gebühr. If x = 1 you pay $5$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft synthesized markup",
+    "input": "$<\\text{img src=x onerror=alert(1)}>$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$<\\text{img src=x onerror=alert(1)}>$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft synthesized mention",
+    "input": "$\\lt\\text{!channel}\\gt$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$\\lt\\text{!channel}\\gt$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft degree and prime",
+    "input": "$90^\\circ, f^\\prime(x), \\epsilon, \\varepsilon, \\phi, \\varphi$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "90°, f′(x), ϵ, ε, ϕ, φ",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft parenthesized matrix",
+    "input": "$$\\begin{pmatrix}a & b \\\\ c & \\sqrt{2}\\end{pmatrix}$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "(a, b; c, √(2))",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft column matrix",
+    "input": "$$\\begin{bmatrix}1\\\\2\\\\3\\end{bmatrix}$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "[1; 2; 3]",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft multiline alignment",
+    "input": "$$\\begin{aligned}\nx &= \\frac{1}{y} \\\\\ny &= 2\n\\end{aligned}$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "x = (1/y); y = 2",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft invalid matrix dimensions",
+    "input": "$$\\begin{matrix}1 & 2\\\\3\\end{matrix}$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$$\\begin{matrix}1 & 2\\\\3\\end{matrix}$$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft invalid alignment",
+    "input": "$$\\begin{aligned}x &= 1\\\\ y &= \\unknown\\end{aligned}$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$$\\begin{aligned}x &= 1\\\\ y &= \\unknown\\end{aligned}$$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft invalid environment",
+    "input": "$$\\begin{bmatrix}a\\end{pmatrix}$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$$\\begin{bmatrix}a\\end{pmatrix}$$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft nested environments",
+    "input": "$$\\begin{matrix}\\begin{matrix}1\\end{matrix}\\end{matrix}$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$$\\begin{matrix}\\begin{matrix}1\\end{matrix}\\end{matrix}$$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft operatorname spacing",
+    "input": "$\\operatorname{rank}A + a\\operatorname{rank}(B)$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "rank A + a rank(B)",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft tag across rows",
+    "input": "$$\\begin{aligned}\\lt\\text{img src=x onerror=alert(1)}\\\\ \\gt\\end{aligned}$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$$\\begin{aligned}\\lt\\text{img src=x onerror=alert(1)}\\\\ \\gt\\end{aligned}$$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft tag across cells",
+    "input": "$$\\begin{matrix}\\lt\\text{img} & \\gt\\end{matrix}$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$$\\begin{matrix}\\lt\\text{img} & \\gt\\end{matrix}$$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft aligned length",
+    "input": "$$\\begin{aligned}a &= 1\\\\[4pt] b &= 2\\end{aligned}$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$$\\begin{aligned}a &= 1\\\\[4pt] b &= 2\\end{aligned}$$",
+    "html": null,
+    "warnings": []
+  },
+  {
+    "name": "AI draft matrix length",
+    "input": "$$\\begin{matrix}1\\\\[4pt]2\\end{matrix}$$",
+    "target": "plaintext",
+    "options": {
+      "aiDraft": true
+    },
+    "hasTable": false,
+    "text": "$$\\begin{matrix}1\\\\[4pt]2\\end{matrix}$$",
+    "html": null,
+    "warnings": []
   }
 ]

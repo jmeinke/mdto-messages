@@ -105,12 +105,12 @@ class Math(unittest.TestCase):
 
     def test_unknown_math_is_literal_with_delimiters(self):
         for source in (
-            "$$\\int_0^1 x^2 \\, dx$$",
-            r"$\frac{a+b}{c}$",
-            r"$\xrightarrow{\sqrt{x}}$",
+            r"$$\int_0^1 \unknown{x} \, dx$$",
+            r"$\frac{a+b}{}$",
+            r"$\xrightarrow{\sqrt{}}$",
             "$2{,}x$",
-            "$a^b$",
-            "\\(x^{y}\\)",
+            "$a^$",
+            r"\(x^{y\)",
             "\\[{a}\\]",
         ):
             with self.subTest(source=source):

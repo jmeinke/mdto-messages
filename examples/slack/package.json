@@ -3,14 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "tsc --strict --target es2022 --module nodenext --outDir dist send.ts && node check.mjs"
+    "test": "tsc --ignoreConfig --types node --strict --target es2022 --module nodenext --outDir dist send.ts && node check.mjs"
   },
   "dependencies": {
-    "@slack/web-api": "8.5.0",
+    "@slack/web-api": "8.10.0",
     "mdto-messages": "file:../.."
   },
   "devDependencies": {
-    "@slack/types": "3.3.1",
-    "typescript": "5.9.3"
+    "@slack/types": "3.6.0",
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
   }
 }

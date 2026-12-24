@@ -23,6 +23,13 @@ class SkillTest(unittest.TestCase):
             env=env, input=source, capture_output=True, encoding="utf-8", check=check, timeout=10,
         )
 
+    def test_telegram_math(self):
+        message = r"$$A = 2\pi \int_{1}^{\infty} \frac{1}{x} \sqrt{1 + \frac{1}{x^4}} \, dx$$"
+        self.assertEqual(self.run_draft(message, "--no-attribution", target="telegram").stdout,
+                         "A = 2π ∫[1, ∞] (1/x) √(1 + (1/x⁴)) dx")
+        raw = r"$\sqrt{\unknown{x}}$"
+        self.assertEqual(self.run_draft(raw, "--no-attribution", target="telegram").stdout, raw)
+
     def test_persistent_attribution(self):
         off = self.run_draft("Hei", lang="fi", preference="0")
         self.assertEqual(off.stdout, "Hei")

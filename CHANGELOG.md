@@ -2,6 +2,11 @@
 
 This project follows Semantic Versioning. During 0.x, a minor version may change the public contract. Patch versions preserve public signatures. Where a supported interface is replaced, the release notes will name its replacement and the first version containing it.
 
+## [0.7.0](https://github.com/jmeinke/mdto-messages/releases/tag/v0.7.0) - 2026-12-24
+
+- Render nested LaTeX in opt-in AI drafts across all text and rich destinations, including both offline skill editions. For example, `$\int_1^\infty \frac{1}{x^2} \, dx$` previously stayed literal and now becomes `∫[1, ∞] (1/x²) dx`.
+- Support limits, roots, grouped fractions, common functions, scripts, Greek variants, sets, simple matrices and aligned equations. Use LaTeX glyphs for `\epsilon` (ϵ) and `\phi` (ϕ). Preserve unsupported formulas and ambiguous currency. Default conversion and message-body APIs are unchanged.
+
 ## [0.6.1](https://github.com/jmeinke/mdto-messages/releases/tag/v0.6.1) - 2026-12-06
 
 - List all nine messenger draft targets in the npm and PyPI descriptions and include Google Chat in the PyPI keywords.

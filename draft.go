@@ -62,7 +62,7 @@ func inBareURL(source []byte, start int) bool {
 	return start-from == 2048 || bytes.Contains(token, []byte("://")) || bytes.HasPrefix(token, []byte("www."))
 }
 
-func (mathParser) Parse(_ ast.Node, block gmtext.Reader, _ gmparser.Context) ast.Node {
+func (mathParser) Parse(parent ast.Node, block gmtext.Reader, _ gmparser.Context) ast.Node {
 	line, segment := block.PeekLine()
 	if len(line) < 3 {
 		return nil
@@ -125,7 +125,7 @@ func (mathParser) Parse(_ ast.Node, block gmtext.Reader, _ gmparser.Context) ast
 			body = append(body, current[from:i]...)
 			raw = append(raw, current[from:i+len(closing)]...)
 			block.Advance(i + len(closing))
-			return &mathNode{raw: string(raw), body: string(body), dollar: open == "$", oversized: len(body) > maxMathBytes}
+			return &mathNode{raw: string(raw), body: string(body), dollar: open == "$" && !(integerMath.Match(body) && nearbyEquation(parent, source)), oversized: len(body) > maxMathBytes}
 		}
 		if !display || lines >= maxMathLines {
 			return nil
@@ -141,51 +141,48 @@ func (mathParser) Parse(_ ast.Node, block gmtext.Reader, _ gmparser.Context) ast
 	}
 }
 
-var mathCommands = map[string]string{
-	"to":             "→",
-	"rightarrow":     "→",
-	"leftarrow":      "←",
-	"Rightarrow":     "⇒",
-	"leftrightarrow": "↔",
-	"approx":         "≈",
-	"times":          "×",
-	"cdot":           "·",
-	"pm":             "±",
-	"mp":             "∓",
-	"le":             "≤",
-	"leq":            "≤",
-	"ge":             "≥",
-	"geq":            "≥",
-	"ne":             "≠",
-	"neq":            "≠",
-	"lfloor":         "⌊",
-	"rfloor":         "⌋",
-	"infty":          "∞",
-	"ldots":          "…",
-	"cdots":          "⋯",
-	"sum":            "∑",
-	"partial":        "∂",
-	"in":             "∈",
-	"alpha":          "α",
-	"beta":           "β",
-	"gamma":          "γ",
-	"delta":          "δ",
-	"epsilon":        "ε",
-	"theta":          "θ",
-	"lambda":         "λ",
-	"mu":             "μ",
-	"pi":             "π",
-	"sigma":          "σ",
-	"tau":            "τ",
-	"phi":            "φ",
-	"omega":          "ω",
-	"Delta":          "Δ",
-	"Sigma":          "Σ",
-	"Omega":          "Ω",
-}
+var mathTag = regexp.MustCompile(`<(/?[A-Za-z]|[!@#])[^<>]*>`)
 
-var fractionArgs = regexp.MustCompile(`^\{([A-Za-z]|[0-9]+)\}\{([A-Za-z]|[0-9]+)\}`)
-var arrowArg = regexp.MustCompile(`^\{([^{}]+)\}`)
+var mathCommands = map[string]string{
+	"to": "→", "rightarrow": "→", "leftarrow": "←", "Rightarrow": "⇒", "leftrightarrow": "↔",
+	"approx": "≈", "times": "×", "cdot": "·", "pm": "±", "mp": "∓",
+	"le": "≤", "leq": "≤", "ge": "≥", "geq": "≥", "ne": "≠",
+	"neq": "≠", "lfloor": "⌊", "rfloor": "⌋", "infty": "∞", "ldots": "…",
+	"cdots": "⋯", "sum": "∑", "partial": "∂", "in": "∈", "alpha": "α",
+	"beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ϵ", "theta": "θ",
+	"lambda": "λ", "mu": "μ", "pi": "π", "sigma": "σ", "tau": "τ",
+	"phi": "ϕ", "omega": "ω", "Delta": "Δ", "Sigma": "Σ", "Omega": "Ω",
+	"zeta": "ζ", "eta": "η", "iota": "ι", "kappa": "κ", "nu": "ν",
+	"xi": "ξ", "omicron": "ο", "rho": "ρ", "upsilon": "υ", "chi": "χ",
+	"psi": "ψ", "varepsilon": "ε", "vartheta": "ϑ", "varphi": "φ", "varrho": "ϱ",
+	"varpi": "ϖ", "varsigma": "ς", "Gamma": "Γ", "Theta": "Θ", "Lambda": "Λ",
+	"Xi": "Ξ", "Pi": "Π", "Upsilon": "Υ", "Phi": "Φ", "Psi": "Ψ",
+	"int": "∫", "iint": "∬", "iiint": "∭", "oint": "∮", "prod": "∏",
+	"coprod": "∐", "bigcup": "⋃", "bigcap": "⋂", "nabla": "∇", "ell": "ℓ",
+	"hbar": "ℏ", "Re": "ℜ", "Im": "ℑ", "prime": "′", "degree": "°",
+	"circ": "∘", "angle": "∠", "perp": "⊥", "parallel": "∥", "triangle": "△",
+	"forall": "∀", "exists": "∃", "nexists": "∄", "emptyset": "∅", "varnothing": "∅",
+	"subset": "⊂", "supset": "⊃", "subseteq": "⊆", "supseteq": "⊇", "notin": "∉",
+	"ni": "∋", "cup": "∪", "cap": "∩", "setminus": "∖", "mid": "∣",
+	"land": "∧", "lor": "∨", "wedge": "∧", "vee": "∨", "neg": "¬",
+	"top": "⊤", "bot": "⊥", "equiv": "≡", "sim": "∼", "simeq": "≃",
+	"cong": "≅", "propto": "∝", "ll": "≪", "gg": "≫", "lt": "<",
+	"gt": ">", "div": "÷", "ast": "∗", "star": "⋆", "bullet": "•",
+	"oplus": "⊕", "otimes": "⊗", "odot": "⊙", "mapsto": "↦", "gets": "←",
+	"Leftarrow": "⇐", "Leftrightarrow": "⇔", "implies": "⇒", "iff": "⇔", "longrightarrow": "⟶",
+	"longleftarrow": "⟵", "Longrightarrow": "⟹", "uparrow": "↑", "downarrow": "↓", "nearrow": "↗",
+	"searrow": "↘", "dots": "…", "vdots": "⋮", "ddots": "⋱", "langle": "⟨",
+	"rangle": "⟩", "lceil": "⌈", "rceil": "⌉", "vert": "|", "Vert": "‖",
+	"lvert": "|", "rvert": "|", "lVert": "‖", "rVert": "‖", "lbrace": "{",
+	"rbrace": "}", "sin": "sin", "cos": "cos", "tan": "tan", "cot": "cot",
+	"sec": "sec", "csc": "csc", "arcsin": "arcsin", "arccos": "arccos", "arctan": "arctan",
+	"sinh": "sinh", "cosh": "cosh", "tanh": "tanh", "coth": "coth", "log": "log",
+	"ln": "ln", "lg": "lg", "exp": "exp", "lim": "lim", "max": "max",
+	"min": "min", "mod": "mod", "det": "det", "dim": "dim", "gcd": "gcd",
+	"sup": "sup", "inf": "inf", "arg": "arg", "ker": "ker", "deg": "deg",
+	"hom": "hom", "Pr": "Pr", "quad": " ", "qquad": " ", "enspace": " ",
+	"thinspace": " ", "medspace": " ", "thickspace": " ", "bmod": "mod",
+}
 
 var onlyLetters = regexp.MustCompile(`^[A-Za-z]{2,}$`)
 
@@ -201,146 +198,346 @@ func scriptTable(from, to string) map[rune]rune {
 }
 
 var (
-	superscripts = scriptTable("0123456789+-=()ni", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ")
+	superscripts = scriptTable("0123456789+-=()niabcdefghjklmoprtuvwxyz", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱᵃᵇᶜᵈᵉᶠᵍʰʲᵏˡᵐᵒᵖʳᵗᵘᵛʷˣʸᶻ")
 	subscripts   = scriptTable("0123456789+-=()aehijklmnoprstuvx", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ")
 )
 
 func isASCIILetter(r rune) bool { return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' }
 
-// convertMath renders a simple formula as Unicode text. It reports false for
-// anything it cannot represent exactly; the caller then keeps the source.
-func convertMath(body string, dollar bool) (string, bool) {
-	trimmed := strings.TrimSpace(body)
-	if trimmed == "" {
-		return "", false
+var (
+	mathSize      = regexp.MustCompile("^(left|right|[bB]igg?[lrm]?)$")
+	mathDelimiter = regexp.MustCompile(`^([()[\]|]|\\([{}|]|[lr]?(angle|floor|ceil|brace|vert|Vert)\b))`)
+	mathText      = regexp.MustCompile(`^\{([\pL\pM\pN .,;:!?'+=()/-]+)\}`)
+	mathIndex     = regexp.MustCompile(`^\[([0-9]+)\]`)
+	integerMath   = regexp.MustCompile(`^[0-9]+$`)
+	equation      = regexp.MustCompile(`[=<>]|\\(ge|le|pi)\b`)
+	mathGap       = regexp.MustCompile(`^[^.!?\n$]{0,120} (Radius von|Radius|größer als|kleiner als|gleich|gegen|radius of|greater than|less than|equal to|approaches|tends to) $`)
+	blackboard    = map[string]string{"R": "ℝ", "C": "ℂ", "N": "ℕ", "Z": "ℤ", "Q": "ℚ", "P": "ℙ", "H": "ℍ"}
+	mathSpaces    = strings.NewReplacer("⌊ ", "⌊", " ⌋", "⌋", "( ", "(", " )", ")", "[ ", "[", " ]", "]")
+)
+
+func nearbyEquation(parent ast.Node, source []byte) bool {
+	t, ok := parent.LastChild().(*ast.Text)
+	if !ok || !mathGap.Match(t.Segment.Value(source)) {
+		return false
 	}
-	if dollar && strings.Trim(trimmed, "0123456789.,") == "" {
-		return "", false // A bare amount is currency, not a formula.
+	prior, ok := t.PreviousSibling().(*mathNode)
+	return ok && equation.MatchString(prior.body)
+}
+
+var atomicOperand = regexp.MustCompile(`^([0-9]+|\pL[⁰¹²³⁴⁵⁶⁷⁸⁹₀-₉]*|∞)$`)
+
+func mathOperand(v string) string {
+	if atomicOperand.MatchString(v) {
+		return v
 	}
-	rs := []rune(trimmed)
+	return "(" + v + ")"
+}
+
+func mathScript(arg string, table map[rune]rune) string {
 	var b strings.Builder
-	for i := 0; i < len(rs); {
-		c := rs[i]
+	for _, c := range arg {
+		r, ok := table[c]
+		if !ok {
+			return ""
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+type mathReader struct {
+	rs []rune
+	i  int
+}
+
+func (p *mathReader) peek() rune {
+	if p.i >= len(p.rs) {
+		return 0
+	}
+	return p.rs[p.i]
+}
+func (p *mathReader) spaces() {
+	for unicode.IsSpace(p.peek()) {
+		p.i++
+	}
+}
+func (p *mathReader) word() string {
+	start := p.i
+	for isASCIILetter(p.peek()) {
+		p.i++
+	}
+	return string(p.rs[start:p.i])
+}
+func (p *mathReader) arg(depth int, single bool) string {
+	p.spaces()
+	c := p.peek()
+	if c == '{' {
+		p.i++
+		return p.parse(depth + 1)
+	}
+	if single {
+		if c == '\\' {
+			p.i++
+			return mathCommands[p.word()]
+		}
+		if unicode.IsLetter(c) || unicode.IsNumber(c) {
+			p.i++
+			return string(c)
+		}
+	}
+	return ""
+}
+
+func (p *mathReader) appendSymbol(out *strings.Builder, v string, named bool) {
+	prev, _ := utf8.DecodeLastRuneInString(out.String())
+	if named && (unicode.IsLetter(prev) || unicode.IsNumber(prev)) {
+		out.WriteByte(' ')
+	}
+	out.WriteString(v)
+	if named && (unicode.IsLetter(p.peek()) || unicode.IsNumber(p.peek()) || p.peek() == '\\') {
+		out.WriteByte(' ')
+	}
+}
+
+// Each nested argument consumes the same cursor. Empty results reject the span.
+func (p *mathReader) parse(depth int) string {
+	if depth > 16 {
+		return ""
+	}
+	var out strings.Builder
+	for p.i < len(p.rs) && p.peek() != '}' {
+		c := p.peek()
+		p.i++
 		switch {
 		case c == '\\':
-			j := i + 1
-			for j < len(rs) && isASCIILetter(rs[j]) {
-				j++
-			}
-			if j == i+1 {
-				if j < len(rs) && rs[j] == '%' {
-					b.WriteByte('%')
-					i = j + 1
+			name := p.word()
+			switch name {
+			case "":
+				esc := p.peek()
+				p.i++
+				switch {
+				case esc == '!':
+				case esc == '|':
+					out.WriteRune('‖')
+				case strings.ContainsRune(",;: ", esc):
+					out.WriteByte(' ')
+				case strings.ContainsRune("%{}", esc):
+					out.WriteRune(esc)
+				default:
+					return ""
+				}
+			case "text", "operatorname", "mathrm":
+				p.spaces()
+				text := mathText.FindStringSubmatch(string(p.rs[p.i:]))
+				if text == nil {
+					return ""
+				}
+				p.i += utf8.RuneCountInString(text[0])
+				p.appendSymbol(&out, text[1], name == "operatorname")
+			case "sqrt":
+				p.spaces()
+				root := "√"
+				if m := mathIndex.FindStringSubmatch(string(p.rs[p.i:])); m != nil {
+					p.i += len(m[0])
+					switch m[1] {
+					case "2":
+					case "3":
+						root = "∛"
+					case "4":
+						root = "∜"
+					default:
+						root = "root[" + m[1] + "]"
+					}
+				}
+				arg := p.arg(depth, false)
+				if arg == "" {
+					return ""
+				}
+				out.WriteString(root + "(" + arg + ")")
+			case "frac", "tfrac", "dfrac", "binom":
+				a, b := p.arg(depth, false), p.arg(depth, false)
+				if a == "" || b == "" {
+					return ""
+				}
+				if name == "binom" {
+					out.WriteString("C(" + a + ", " + b + ")")
 					continue
 				}
-				if j < len(rs) && strings.ContainsRune(",;: ", rs[j]) {
-					b.WriteByte(' ')
-					i = j + 1
-					continue
+				prefix := strings.TrimSpace(out.String())
+				if integerMath.MatchString(a) && integerMath.MatchString(b) && len(prefix) > 0 && isDigit(prefix[len(prefix)-1]) {
+					return ""
 				}
-				return "", false
+				out.WriteString("(" + mathOperand(a) + "/" + mathOperand(b) + ")")
+			case "xrightarrow", "xleftarrow", "mathbb":
+				label := p.arg(depth, false)
+				if label == "" {
+					return ""
+				}
+				if name == "mathbb" {
+					v := blackboard[label]
+					if v == "" {
+						return ""
+					}
+					out.WriteString(v)
+				} else if name == "xrightarrow" {
+					out.WriteString("—[" + label + "]→")
+				} else {
+					out.WriteString("←[" + label + "]—")
+				}
+			default:
+				if mathSize.MatchString(name) {
+					p.spaces()
+					if !mathDelimiter.MatchString(string(p.rs[p.i:])) {
+						return ""
+					}
+				} else if v, ok := mathCommands[name]; ok {
+					p.appendSymbol(&out, v, onlyLetters.MatchString(v))
+				} else {
+					return ""
+				}
 			}
-			command := string(rs[i+1 : j])
-			switch command {
-			case "frac":
-				args := fractionArgs.FindStringSubmatch(string(rs[j:]))
-				if args == nil {
-					return "", false
-				}
-				// A whole number followed by a numeric fraction may be a mixed number.
-				prefix := strings.TrimSpace(b.String())
-				if isDigit(args[1][0]) && isDigit(args[2][0]) && len(prefix) > 0 && isDigit(prefix[len(prefix)-1]) {
-					return "", false
-				}
-				// The two atomic arguments are ASCII. Group the ratio to preserve precedence.
-				b.WriteString("(" + args[1] + "/" + args[2] + ")")
-				i = j + len(args[0])
-				continue
-			case "xrightarrow":
-				arg := arrowArg.FindStringSubmatch(string(rs[j:]))
-				if arg == nil {
-					return "", false
-				}
-				// Flat labels cannot contain another braced command.
-				label, ok := convertMath(arg[1], false)
-				if !ok {
-					return "", false
-				}
-				b.WriteString("—[" + label + "]→")
-				i = j + utf8.RuneCountInString(arg[0])
-				continue
-			}
-			symbol, ok := mathCommands[command]
-			if !ok {
-				return "", false
-			}
-			b.WriteString(symbol)
-			i = j
-		case c == '{' && i > 0 && i+3 < len(rs) && rs[i+1] == ',' && rs[i+2] == '}' &&
-			rs[i-1] >= '0' && rs[i-1] <= '9' && rs[i+3] >= '0' && rs[i+3] <= '9':
-			b.WriteByte(',')
-			i += 3
 		case c == '^' || c == '_':
+			prefix := strings.TrimRightFunc(out.String(), unicode.IsSpace)
+			arg := p.arg(depth, true)
+			if prefix == "" || arg == "" {
+				return ""
+			}
+			if len(prefix) < out.Len() {
+				out.Reset()
+				out.WriteString(prefix)
+			}
+			last, _ := utf8.DecodeLastRuneInString(prefix)
+			if c == '^' && (arg == "∘" || arg == "′") {
+				if arg == "∘" {
+					out.WriteRune('°')
+				} else {
+					out.WriteRune('′')
+				}
+				continue
+			}
 			table := superscripts
 			if c == '_' {
 				table = subscripts
-			}
-			j := i + 1
-			if b.Len() == 0 || j >= len(rs) {
-				return "", false
-			}
-			var group []rune
-			if rs[j] == '{' {
-				k := j + 1
-				for k < len(rs) && rs[k] != '}' {
-					if rs[k] == '{' || rs[k] == '\\' {
-						return "", false
+				if strings.HasSuffix(prefix, "lim") {
+					out.WriteString("(" + arg + ")")
+					continue
+				}
+				if strings.ContainsRune("∫∬∭∮∑∏⋃⋂", last) {
+					save := p.i
+					p.spaces()
+					if p.peek() == '^' {
+						p.i++
+						upper := p.arg(depth, true)
+						if upper == "" {
+							return ""
+						}
+						lo, hi := mathScript(arg, subscripts), mathScript(upper, superscripts)
+						if last == '∑' && lo != "" && hi != "" {
+							out.WriteString(lo + hi)
+						} else {
+							out.WriteString("[" + arg + ", " + upper + "]")
+						}
+						continue
 					}
-					k++
+					p.i = save
 				}
-				if k >= len(rs) {
-					return "", false
-				}
-				group, i = rs[j+1:k], k+1
+			}
+			if v := mathScript(arg, table); v != "" {
+				out.WriteString(v)
 			} else {
-				group, i = rs[j:j+1], j+1
+				out.WriteString(string(c) + "(" + arg + ")")
 			}
-			if len(group) == 0 {
-				return "", false
-			}
-			for _, g := range group {
-				mapped, ok := table[g]
-				if !ok {
-					return "", false
-				}
-				b.WriteRune(mapped)
-			}
+		case c == '{' && p.i >= 2 && p.i+2 < len(p.rs) && p.peek() == ',' && p.rs[p.i+1] == '}' && p.rs[p.i-2] >= '0' && p.rs[p.i-2] <= '9' && p.rs[p.i+2] >= '0' && p.rs[p.i+2] <= '9':
+			out.WriteRune(',')
+			p.i += 2
 		case unicode.IsLetter(c):
-			j := i
-			for j < len(rs) && unicode.IsLetter(rs[j]) {
-				j++
+			start := p.i - 1
+			for unicode.IsLetter(p.peek()) {
+				p.i++
 			}
-			word := string(rs[i:j])
-			if j-i > 2 && !mathWords[word] {
-				return "", false // Prose words make the expression ambiguous.
+			word := string(p.rs[start:p.i])
+			if p.i-start > 2 && !mathWords[word] {
+				return ""
 			}
-			b.WriteString(word)
-			i = j
-		case unicode.IsSpace(c):
-			for i < len(rs) && unicode.IsSpace(rs[i]) {
-				i++
-			}
-			b.WriteByte(' ')
-		case unicode.IsNumber(c) || strings.ContainsRune("*+-=<>()[ ],.;:/|!'?", c):
-			b.WriteRune(c)
-			i++
+			out.WriteString(word)
+		case unicode.IsSpace(c) || unicode.IsNumber(c) || strings.ContainsRune("*+-=<>()[].,;:/|!'?∞≤≥≠±×÷·→∈∫∑−", c):
+			out.WriteRune(c)
 		default:
-			return "", false
+			return ""
 		}
 	}
-	value := strings.Join(strings.Fields(b.String()), " ")
-	value = strings.ReplaceAll(strings.ReplaceAll(value, "⌊ ", "⌊"), " ⌋", "⌋")
-	return value, value != ""
+	if depth > 0 {
+		if p.peek() != '}' {
+			return ""
+		}
+		p.i++
+	} else if p.i != len(p.rs) {
+		return ""
+	}
+	return mathSpaces.Replace(strings.Join(strings.Fields(out.String()), " "))
+}
+
+var mathEnvironment = regexp.MustCompile(`(?s)^\s*\\begin\{(aligned|matrix|pmatrix|bmatrix)\}(.*)\\end\{([a-z]+)\}\s*$`)
+
+func mathRows(kind, contents string) (string, bool) {
+	if strings.Contains(contents, `\begin`) {
+		return "", false
+	}
+	var rows []string
+	width := 0
+	for _, row := range strings.Split(contents, `\\`) {
+		if len(rows) > 0 && strings.HasPrefix(strings.TrimSpace(row), "[") {
+			return "", false
+		}
+		if kind == "aligned" {
+			value, ok := convertMath(strings.ReplaceAll(row, "&", " "), false)
+			if !ok {
+				return "", false
+			}
+			rows = append(rows, value)
+			continue
+		}
+		cells := strings.Split(row, "&")
+		if width != 0 && width != len(cells) {
+			return "", false
+		}
+		width = len(cells)
+		for i, cell := range cells {
+			value, ok := convertMath(cell, false)
+			if !ok || strings.ContainsAny(value, ",;") {
+				return "", false
+			}
+			cells[i] = value
+		}
+		rows = append(rows, strings.Join(cells, ", "))
+	}
+	matrix := strings.Join(rows, "; ")
+	if mathTag.MatchString(matrix) {
+		return "", false
+	}
+	if kind == "aligned" {
+		return matrix, true
+	}
+	if kind == "pmatrix" {
+		return "(" + matrix + ")", true
+	}
+	return "[" + matrix + "]", true
+}
+
+func convertMath(body string, dollar bool) (string, bool) {
+	if len(body) > maxMathBytes || mathTag.MatchString(body) || dollar && strings.Trim(strings.TrimSpace(body), "0123456789.,") == "" {
+		return "", false
+	}
+	if m := mathEnvironment.FindStringSubmatch(body); m != nil {
+		if m[1] != m[3] {
+			return "", false
+		}
+		return mathRows(m[1], m[2])
+	}
+	p := mathReader{rs: []rune(body)}
+	v := p.parse(0)
+	return v, v != "" && !mathTag.MatchString(v)
 }
 
 var calloutMarker = regexp.MustCompile(`^\[!(?i:(NOTE|TIP|IMPORTANT|WARNING|CAUTION))\]`)

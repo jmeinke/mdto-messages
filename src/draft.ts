@@ -10,6 +10,7 @@ const SUPERSCRIPT: Record<string, string> = {
   "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴",
   "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹",
   "+": "⁺", "-": "⁻", "=": "⁼", "(": "⁽", ")": "⁾", n: "ⁿ", i: "ⁱ",
+  a: "ᵃ", b: "ᵇ", c: "ᶜ", d: "ᵈ", e: "ᵉ", f: "ᶠ", g: "ᵍ", h: "ʰ", j: "ʲ", k: "ᵏ", l: "ˡ", m: "ᵐ", o: "ᵒ", p: "ᵖ", r: "ʳ", t: "ᵗ", u: "ᵘ", v: "ᵛ", w: "ʷ", x: "ˣ", y: "ʸ", z: "ᶻ",
 };
 const SUBSCRIPT: Record<string, string> = {
   "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄",
@@ -19,101 +20,200 @@ const SUBSCRIPT: Record<string, string> = {
   n: "ₙ", o: "ₒ", p: "ₚ", r: "ᵣ", s: "ₛ", t: "ₜ", u: "ᵤ", v: "ᵥ", x: "ₓ",
 };
 const COMMANDS: Record<string, string> = {
-  to: "→", rightarrow: "→", leftarrow: "←", Rightarrow: "⇒",
-  leftrightarrow: "↔", approx: "≈", times: "×", cdot: "·", pm: "±",
-  mp: "∓", le: "≤", leq: "≤", ge: "≥", geq: "≥", ne: "≠", neq: "≠",
-  lfloor: "⌊", rfloor: "⌋", infty: "∞", ldots: "…", cdots: "⋯", sum: "∑", partial: "∂", in: "∈",
-  alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε",
-  theta: "θ", lambda: "λ", mu: "μ", pi: "π", sigma: "σ", tau: "τ",
-  phi: "φ", omega: "ω", Delta: "Δ", Sigma: "Σ", Omega: "Ω",
+  "to": "→", "rightarrow": "→", "leftarrow": "←", "Rightarrow": "⇒", "leftrightarrow": "↔",
+  "approx": "≈", "times": "×", "cdot": "·", "pm": "±", "mp": "∓",
+  "le": "≤", "leq": "≤", "ge": "≥", "geq": "≥", "ne": "≠",
+  "neq": "≠", "lfloor": "⌊", "rfloor": "⌋", "infty": "∞", "ldots": "…",
+  "cdots": "⋯", "sum": "∑", "partial": "∂", "in": "∈", "alpha": "α",
+  "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ϵ", "theta": "θ",
+  "lambda": "λ", "mu": "μ", "pi": "π", "sigma": "σ", "tau": "τ",
+  "phi": "ϕ", "omega": "ω", "Delta": "Δ", "Sigma": "Σ", "Omega": "Ω",
+  "zeta": "ζ", "eta": "η", "iota": "ι", "kappa": "κ", "nu": "ν",
+  "xi": "ξ", "omicron": "ο", "rho": "ρ", "upsilon": "υ", "chi": "χ",
+  "psi": "ψ", "varepsilon": "ε", "vartheta": "ϑ", "varphi": "φ", "varrho": "ϱ",
+  "varpi": "ϖ", "varsigma": "ς", "Gamma": "Γ", "Theta": "Θ", "Lambda": "Λ",
+  "Xi": "Ξ", "Pi": "Π", "Upsilon": "Υ", "Phi": "Φ", "Psi": "Ψ",
+  "int": "∫", "iint": "∬", "iiint": "∭", "oint": "∮", "prod": "∏",
+  "coprod": "∐", "bigcup": "⋃", "bigcap": "⋂", "nabla": "∇", "ell": "ℓ",
+  "hbar": "ℏ", "Re": "ℜ", "Im": "ℑ", "prime": "′", "degree": "°",
+  "circ": "∘", "angle": "∠", "perp": "⊥", "parallel": "∥", "triangle": "△",
+  "forall": "∀", "exists": "∃", "nexists": "∄", "emptyset": "∅", "varnothing": "∅",
+  "subset": "⊂", "supset": "⊃", "subseteq": "⊆", "supseteq": "⊇", "notin": "∉",
+  "ni": "∋", "cup": "∪", "cap": "∩", "setminus": "∖", "mid": "∣",
+  "land": "∧", "lor": "∨", "wedge": "∧", "vee": "∨", "neg": "¬",
+  "top": "⊤", "bot": "⊥", "equiv": "≡", "sim": "∼", "simeq": "≃",
+  "cong": "≅", "propto": "∝", "ll": "≪", "gg": "≫", "lt": "<",
+  "gt": ">", "div": "÷", "ast": "∗", "star": "⋆", "bullet": "•",
+  "oplus": "⊕", "otimes": "⊗", "odot": "⊙", "mapsto": "↦", "gets": "←",
+  "Leftarrow": "⇐", "Leftrightarrow": "⇔", "implies": "⇒", "iff": "⇔", "longrightarrow": "⟶",
+  "longleftarrow": "⟵", "Longrightarrow": "⟹", "uparrow": "↑", "downarrow": "↓", "nearrow": "↗",
+  "searrow": "↘", "dots": "…", "vdots": "⋮", "ddots": "⋱", "langle": "⟨",
+  "rangle": "⟩", "lceil": "⌈", "rceil": "⌉", "vert": "|", "Vert": "‖",
+  "lvert": "|", "rvert": "|", "lVert": "‖", "rVert": "‖", "lbrace": "{",
+  "rbrace": "}", "sin": "sin", "cos": "cos", "tan": "tan", "cot": "cot",
+  "sec": "sec", "csc": "csc", "arcsin": "arcsin", "arccos": "arccos", "arctan": "arctan",
+  "sinh": "sinh", "cosh": "cosh", "tanh": "tanh", "coth": "coth", "log": "log",
+  "ln": "ln", "lg": "lg", "exp": "exp", "lim": "lim", "max": "max",
+  "min": "min", "mod": "mod", "det": "det", "dim": "dim", "gcd": "gcd",
+  "sup": "sup", "inf": "inf", "arg": "arg", "ker": "ker", "deg": "deg",
+  "hom": "hom", "Pr": "Pr", "quad": " ", "qquad": " ", "enspace": " ",
+  "thinspace": " ", "medspace": " ", "thickspace": " ", "bmod": "mod",
 };
 const mathWords = new Set(["sin", "cos", "tan", "log", "ln", "exp", "lim", "max", "min", "mod"]);
 const utf8 = new TextEncoder();
 const plainMath = /^[\p{L}\p{N}\s*+\-=<>()[\],.;:/|!'?]$/u;
 
-/**
- * Convert a simple math expression to Unicode text. Returns undefined for
- * anything unknown or ambiguous so the caller can keep the source verbatim.
- */
+// Recursive groups share one cursor. A failed child rejects the whole span.
+const blackboard = new Map(Object.entries({ R:"ℝ", C:"ℂ", N:"ℕ", Z:"ℤ", Q:"ℚ", P:"ℙ", H:"ℍ" }));
+const size = /^(?:left|right|[bB]igg?[lrm]?)$/;
+const bound = /[∫∬∭∮∑∏⋃⋂]$/;
+function operand(value: string) {
+  return /^(?:\d+|\p{L}[⁰¹²³⁴⁵⁶⁷⁸⁹₀-₉]*|∞)$/u.test(value) ? value : "(" + value + ")";
+}
+
 export function convertMath(body: string): string | undefined {
-  if (body.length > MATH_LIMIT || utf8.encode(body).length > MATH_LIMIT) return undefined;
-  const word = /\p{L}+/uy;
-  let out = "";
-  for (let i = 0; i < body.length; ) {
-    const c = String.fromCodePoint(body.codePointAt(i)!);
-    if (c === "\\") {
-      const escaped = body[i + 1];
-      if (escaped === "%" || (escaped !== undefined && ",;: ".includes(escaped))) {
-        out += escaped === "%" ? "%" : " ";
-        i += 2;
-        continue;
-      }
-      const command = /^\\([A-Za-z]{1,24})(?![A-Za-z])/.exec(
-        body.slice(i, i + 26),
-      );
-      if (!command) return undefined;
-      i += command[0].length;
-      if (command[1] === "frac") {
-        // Only atomic operands. Parentheses preserve precedence in x/(a/b) and (a/b)².
-        const args = /^\{([A-Za-z]|[0-9]+)\}\{([A-Za-z]|[0-9]+)\}/.exec(body.slice(i));
-        if (!args) return undefined;
-        // A whole number followed by a numeric fraction may be a mixed number.
-        if (/[0-9]/.test(args[1]) && /[0-9]/.test(args[2]) && /[0-9]\s*$/u.test(out)) return undefined;
-        out += `(${args[1]}/${args[2]})`;
-        i += args[0].length;
-      } else if (command[1] === "xrightarrow") {
-        // A flat label cannot contain another braced command, bounding recursion.
-        const arg = /^\{([^{}]+)\}/.exec(body.slice(i));
-        const label = arg && convertMath(arg[1]);
-        if (!label) return undefined;
-        out += `—[${label}]→`;
-        i += arg[0].length;
+  if (body.length > MATH_LIMIT || utf8.encode(body).length > MATH_LIMIT) return;
+  const markup = /<(?:\/?[A-Za-z]|[!@#])[^<>]*>/;
+  if (markup.test(body)) return;
+  // Only a complete, non-nested environment may introduce rows and cells.
+  const env = /^\s*\\begin\{(aligned|matrix|pmatrix|bmatrix)\}([\s\S]*)\\end\{\1\}\s*$/.exec(body);
+  if (env) {
+    const [, kind, contents] = env;
+    if (contents.includes("\\begin")) return;
+    const rows: string[] = [];
+    let width: number | undefined;
+    for (const row of contents.split("\\\\")) {
+      if (rows.length && row.trimStart().startsWith("[")) return;
+      if (kind === "aligned") {
+        const value = convertMath(row.replaceAll("&", " "));
+        if (!value) return;
+        rows.push(value);
       } else {
-        if (!Object.hasOwn(COMMANDS, command[1])) return undefined;
-        out += COMMANDS[command[1]];
+        const cells = row.split("&").map(convertMath);
+        width ??= cells.length;
+        if (width !== cells.length || cells.some(cell => !cell || /[,;]/.test(cell))) return;
+        rows.push(cells.join(", "));
       }
-      continue;
     }
-    if (c === "{" && body.startsWith("{,}", i) && i > 0
-      && /[0-9]/.test(body[i - 1]) && /[0-9]/.test(body[i + 3] ?? "")) {
-      out += ",";
-      i += 3;
-      continue;
-    }
-    if (c === "^" || c === "_") {
-      if (!out.trim()) return undefined;
-      const map = c === "^" ? SUPERSCRIPT : SUBSCRIPT;
-      let group: string;
-      if (body[i + 1] === "{") {
-        const close = body.indexOf("}", i + 2);
-        if (close < 0) return undefined;
-        group = body.slice(i + 2, close);
-        i = close + 1;
-      } else {
-        group = body[i + 1] ?? "";
-        i += 2;
-      }
-      if (!group) return undefined;
-      for (const g of group) {
-        if (!Object.hasOwn(map, g)) return undefined;
-        out += map[g];
-      }
-      continue;
-    }
-    if (/\p{L}/u.test(c)) {
-      word.lastIndex = i;
-      const name = word.exec(body)![0];
-      if (Array.from(name).length > 2 && !mathWords.has(name)) return undefined;
-      out += name;
-      i += name.length;
-      continue;
-    }
-    if (!plainMath.test(c)) return undefined;
-    out += c;
-    i += c.length;
+    const matrix = rows.join("; ");
+    if (markup.test(matrix)) return;
+    if (kind === "aligned") return matrix;
+    return kind === "pmatrix" ? "(" + matrix + ")" : "[" + matrix + "]";
   }
-  out = out.trim().replace(/\s+/gu, " ");
-  return out.replaceAll("⌊ ", "⌊").replaceAll(" ⌋", "⌋") || undefined;
+  let i = 0;
+  function spaces() {
+    while (i < body.length && /\s/u.test(body[i])) i++;
+  }
+  function argument(depth: number, single = false): string | undefined {
+    spaces();
+    if (body[i] === "{") {
+      i++;
+      return parse(depth + 1);
+    }
+    if (!single) return;
+    const token = /^(?:\\[A-Za-z]+|[\p{L}\p{N}])/u.exec(body.slice(i))?.[0];
+    if (!token) return;
+    i += token.length;
+    return token.startsWith("\\") ? symbol(token.slice(1)) : token;
+  }
+  function symbol(name: string) {
+    return Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
+  }
+  function appendSymbol(out: string, value: string, named: boolean) {
+    if (named && /[\p{L}\p{N}]$/u.test(out)) out += " ";
+    out += value;
+    if (named && /^[\p{L}\p{N}\\]/u.test(body.slice(i))) out += " ";
+    return out;
+  }
+  function parse(depth: number): string | undefined {
+    if (depth > 16) return;
+    let out = "";
+    while (i < body.length && body[i] !== "}") {
+      const c = String.fromCodePoint(body.codePointAt(i)!);
+      i += c.length;
+      if (c === "\\") {
+        const name = /^[A-Za-z]+/.exec(body.slice(i))?.[0];
+        if (!name) {
+          const escaped = body[i++];
+          if (!escaped || !"%{}|,;: !".includes(escaped)) return;
+          out += escaped === "!" ? "" : escaped === "|" ? "‖" : ",;: ".includes(escaped) ? " " : escaped;
+          continue;
+        }
+        i += name.length;
+        if (size.test(name)) {
+          spaces();
+          if (!/^(?:[()[\]|]|\\(?:[{}|]|[lr]?(?:angle|floor|ceil|brace|vert|Vert)\b))/.test(body.slice(i))) return;
+        } else if (name === "text" || name === "operatorname" || name === "mathrm") {
+          const text = /^\s*\{([\p{L}\p{M}\p{N} .,;:!?'+=()/-]+)\}/u.exec(body.slice(i));
+          if (!text) return;
+          i += text[0].length;
+          out = appendSymbol(out, text[1], name === "operatorname");
+        } else if (name === "sqrt") {
+          spaces();
+          const index = /^\[([0-9]+)\]/.exec(body.slice(i));
+          if (index) i += index[0].length;
+          const radicand = argument(depth);
+          if (!radicand) return;
+          const degree = index?.[1] ?? "2";
+          out += (degree === "2" ? "√" : degree === "3" ? "∛" : degree === "4" ? "∜" : "root[" + degree + "]") + "(" + radicand + ")";
+        } else if (/^(?:[dt]?frac|binom)$/.test(name)) {
+          const a = argument(depth), b = argument(depth);
+          if (!a || !b) return;
+          if (name === "binom") out += "C(" + a + ", " + b + ")";
+          else {
+            if (/^\d+$/.test(a) && /^\d+$/.test(b) && /\d\s*$/.test(out)) return;
+            out += "(" + operand(a) + "/" + operand(b) + ")";
+          }
+        } else if (name === "mathbb" || name === "xrightarrow" || name === "xleftarrow") {
+          const label = argument(depth);
+          if (!label) return;
+          if (name === "mathbb") {
+            const letter = blackboard.get(label);
+            if (!letter) return;
+            out += letter;
+          } else out += name === "xrightarrow" ? "—[" + label + "]→" : "←[" + label + "]—";
+        } else {
+          const value = symbol(name);
+          if (value === undefined) return;
+          out = appendSymbol(out, value, /^[A-Za-z]+$/.test(value));
+        }
+      } else if (c === "^" || c === "_") {
+        if (!out.trim()) return;
+        const arg = argument(depth, true);
+        if (!arg) return;
+        if (c === "^" && (arg === "∘" || arg === "′")) {
+          out += arg === "∘" ? "°" : "′";
+          continue;
+        }
+        const map = c === "^" ? SUPERSCRIPT : SUBSCRIPT;
+        const chars = Array.from(arg);
+        out = out.trimEnd();
+        if (c === "_" && out.endsWith("lim")) out += "(" + arg + ")";
+        else if (c === "_" && bound.test(out) && /^\s*\^/.test(body.slice(i))) {
+          spaces();
+          i++;
+          const upper = argument(depth, true);
+          if (!upper) return;
+          if (out.endsWith("∑") && chars.every(x => SUBSCRIPT[x]) && Array.from(upper).every(x => SUPERSCRIPT[x]))
+            out += chars.map(x => SUBSCRIPT[x]).join("") + Array.from(upper, x => SUPERSCRIPT[x]).join("");
+          else out += "[" + arg + ", " + upper + "]";
+        } else out += chars.every(x => map[x]) ? chars.map(x => map[x]).join("") : c + "(" + arg + ")";
+      } else if (c === "{" && /\d/.test(body[i-2] ?? "") && /^,}\d/.test(body.slice(i))) {
+        out += ",";
+        i += 2;
+      } else if (/\p{L}/u.test(c)) {
+        const word = /^\p{L}+/u.exec(body.slice(i-c.length))![0];
+        if (Array.from(word).length > 2 && !mathWords.has(word)) return;
+        out += word;
+        i += word.length-c.length;
+      } else if (plainMath.test(c) || "∞≤≥≠±×÷·→∈∫∑−".includes(c)) out += c;
+      else return;
+    }
+    if (depth ? body[i++] !== "}" : i !== body.length) return;
+    return out.trim().replace(/\s+/gu, " ").replace(/([⌊([]) /g, "$1").replace(/ ([⌋)\]])/g, "$1") || undefined;
+  }
+  const result = parse(0);
+  return result && !markup.test(result) ? result : undefined;
 }
 
 interface MathMatch {
@@ -219,6 +319,12 @@ export const draftExtensions: TokenizerExtension[] = [
       if (src[0] === "$" && src[1] !== "$" && previous && /[\p{L}\p{N}$]$/u.test(previous))
         return undefined;
       const match = matchMath(src);
+      // Resolve an integer only after a nearby equation in this sentence.
+      const prior = tokens.at(-2);
+      if (match && !match.body && /^\$[0-9]+\$$/.test(match.raw)
+        && prior?.type === "draftMath" && /[=<>]|\\(?:ge|le|pi)\b/.test(prior.raw)
+        && previous && /^[^.!?\n$]{0,120} (Radius von|Radius|größer als|kleiner als|gleich|gegen|radius of|greater than|less than|equal to|approaches|tends to) $/u.test(previous))
+        match.body = match.raw.slice(1, -1);
       return match
         ? { type: "draftMath", raw: match.raw, text: match.body }
         : undefined;

@@ -53,7 +53,20 @@ For Markdown pasted from an AI assistant, enable the draft profile explicitly. E
 | --- | --- | --- |
 | `convert(markdown, "whatsapp", { aiDraft: true })` | `convert(markdown, "whatsapp", ai_draft=True)` | `mdto.ConvertWith(markdown, mdto.WhatsApp, mdto.Options{AIDraft: true})` |
 
-The profile preserves digit multiplication and renders simple delimited formulas such as `$x^2$` and `\(x \to y\)` as Unicode. It recognizes short variables, common math functions, supported symbols and simple superscripts or subscripts. Expressions containing prose, unrecognized notation or more than 1,024 UTF-8 bytes keep their source notation. For example, the AI draft renders `$\lfloor n/e \rfloor$` as `⌊n/e⌋` and `$2{,}71828$` as `2,71828`. Fractions with a single letter or unsigned integer in each argument render as a grouped ratio, e.g. `\frac{k}{n}` becomes `(k/n)`. A supported flat label stays on its arrow, e.g. `\xrightarrow{n \to \infty}` becomes `—[n → ∞]→`. Code blocks and code spans keep the literal source. Numbered source markers use square brackets.
+The AI draft profile preserves digit multiplication and renders math in `$…$`, `$$…$$`, `\(…\)` and `\[…\]` as portable Unicode text. Code spans and code blocks stay literal. Numbered source markers use square brackets.
+
+| Input inside a formula | Draft text |
+| --- | --- |
+| `\int_1^\infty \frac{1}{x^2} \, dx` | `∫[1, ∞] (1/x²) dx` |
+| `\lim_{a \to \infty} \sqrt{1+\frac{1}{a}}` | `lim(a → ∞) √(1+(1/a))` |
+| `\frac{a+b}{2x}` | `((a+b)/(2x))` |
+| `\lfloor n/e \rfloor` | `⌊n/e⌋` |
+| `\xrightarrow{n \to \infty}` | `—[n → ∞]→` |
+| `\begin{pmatrix}a & b \\ c & d\end{pmatrix}` | `(a, b; c, d)` |
+
+Common Greek letters, relations, set symbols, named functions, roots, fractions, binomials, short labels, sized brackets, scripts and decimal commas are supported. Scripts lacking Unicode equivalents use `^(…)` and `_(…)`. A standalone `aligned` environment separates equations with semicolons to keep rows distinct in HTML and text. Standalone rectangular `matrix`, `pmatrix` and `bmatrix` environments require cells without commas or semicolons.
+
+This is a bounded text conversion. It does not evaluate expressions, expand macros, load packages or typeset TeX. Unknown commands, unsupported groups, ambiguous mixed numbers, more than 16 nested argument groups or more than 1,024 UTF-8 bytes keep a recognized span literal. Bare dollar amounts are preserved. A paired integer such as `$1$` can be recognized after a nearby equation and a mathematical phrase such as “Radius von” or “greater than”. Use `\(1\)` for unambiguous standalone numbers.
 
 Recognized campaign parameters are removed from ordinary HTTP links. The converter keeps the complete query when it contains a signature-like key, a credential-like key or an ambiguous encoding. Other parameters retain their order and original encoding. Leave AI draft cleanup disabled to retain campaign parameters. Both profiles still validate link destinations and can normalize their presentation.
 

@@ -29,7 +29,7 @@
   },
   "devDependencies": {
     "esbuild": "0.28.1",
-    "typescript": "5.9.3"
+    "typescript": "7.1.2"
   },
   "license": "MIT",
   "description": "Format LLM Markdown for WhatsApp, Google Chat, Telegram, Slack, Discord, Microsoft Teams, Signal, Threema and Viber. Also generate Telegram entities, Slack Block Kit and email HTML.",

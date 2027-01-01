@@ -95,13 +95,13 @@ jobs:
           uv run --project packages/python --locked python scripts/build-skill.py "$out"
           bash scripts/verify-skill.sh "$out"
       - name: Downloadable skill preview
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mdto-messages-skill
           path: ${{ runner.temp }}/skill/mdto-messages-skill-v*.zip*
           if-no-files-found: error
       - name: Downloadable skill preview without attribution
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mdto-messages-skill-no-attribution
           path: ${{ runner.temp }}/skill/mdto-messages-skill-no-attribution-v*.zip*
@@ -111,7 +111,7 @@ jobs:
           python scripts/build-plugins.py "$RUNNER_TEMP/skill" "$RUNNER_TEMP/plugins"
           uv run --no-project --python 3.10 python -I scripts/verify-plugins.py "$RUNNER_TEMP/skill" "$RUNNER_TEMP/plugins"
       - name: Downloadable plugin previews
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mdto-messages-directory-plugins
           path: ${{ runner.temp }}/plugins/
